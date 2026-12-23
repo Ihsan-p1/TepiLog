@@ -163,6 +163,57 @@ void main() {
     expect(place['last_taken_at'], isNull);
   });
 
+  Future<List> trendingAt(double lat, double lng) async =>
+      (await dio.get('/locations/trending', queryParameters: {'lat': lat, 'lng': lng})).data;
+
+  test('trending counts only photos uploaded in the last 7 days', () async {
+    final quiet = await trendingAt(-7.1867, 109.9228);
+    expect(quiet.single['recent_posts'], 0);
+    expect(quiet.single['post_count'], 3);
+    expect(quiet.single['distance'], closeTo(0, 1));
+
+    // A new place about 11 km north outranks the older, bigger one.
+    await PostRepository(dio).createPost(photo: tempPhoto(), latitude: -7.0867, longitude: 109.9228);
+    final ranked = await trendingAt(-7.1867, 109.9228);
+    expect(ranked.map((l) => l['recent_posts']), [1, 0]);
+    expect(ranked.first['distance'], closeTo(11100, 200));
+    expect(ranked.first['cover_url'], isNotNull);
+  });
+
+  test('trending settles ties by photos, then distance, and stops at 20', () async {
+    final repo = PostRepository(dio);
+    // Eastward, about 1 km apart; the third place gets a second photo.
+    for (var i = 1; i <= 21; i++) {
+      await repo.createPost(photo: tempPhoto(), latitude: -7.1867, longitude: 109.9228 + i * 0.01);
+    }
+    await repo.createPost(photo: tempPhoto(), latitude: -7.1867, longitude: 109.9528);
+
+    final list = await trendingAt(-7.1867, 109.9228);
+    expect(list, hasLength(20));
+    expect(list.first['recent_posts'], 2);
+    final rest = list.skip(1).map((l) => l['distance'] as double).toList();
+    expect(rest, [...rest]..sort());
+  });
+
+  test('trending rejects coordinates the server rejects', () async {
+    for (final lat in ['NaN', 'abc', '95']) {
+      expect(await status(dio.get('/locations/trending', queryParameters: {'lat': lat, 'lng': 0})),
+          400, reason: lat);
+    }
+  });
+
+  test('trending leaves out places beyond 50 km', () async {
+    expect(await trendingAt(-6.2088, 106.8456), isEmpty);
+  });
+
+  test('saved places carry their cover and years', () async {
+    await dio.post('/saved/seed-loc-prau');
+    final saved = (await dio.get('/saved')).data as List;
+    expect(saved.single['cover_url'], store.locations().single['cover_url']);
+    expect(saved.single['last_taken_at'], '2025-05-28T01:34:09.000Z');
+    expect(saved.single['saved_at'], isNotNull);
+  });
+
   test('unknown route is 404', () async {
     expect(await status(dio.post('/auth/refresh', data: {})), 404);
   });

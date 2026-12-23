@@ -7,6 +7,7 @@ import 'package:tepilog/features/map/data/location_repository.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_card.dart';
 import 'package:tepilog/features/map/presentation/widgets/year_chapters.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
+import 'package:tepilog/features/profile/presentation/providers/my_page_provider.dart';
 import 'package:tepilog/shared/constants/api_constants.dart';
 import 'package:tepilog/shared/providers/dio_provider.dart';
 import 'package:tepilog/shared/providers/photo_scheme_provider.dart';
@@ -92,8 +93,14 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
     try {
       final dio = ref.read(dioProvider);
       final res = await dio.post('${ApiConstants.saved}/${widget.locationId}');
-      if (mounted) setState(() => _isSaved = res.data['saved'] == true);
-    } catch (_) {}
+      if (!mounted) return;
+      ref.invalidate(myPageProvider);
+      setState(() => _isSaved = res.data['saved'] == true);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Perubahan gagal disimpan. Coba lagi.')));
+    }
   }
 
   void _openPost(PostModel post) =>
@@ -171,7 +178,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
         const Spacer(),
         if (!_failed)
           IconButton(
-            tooltip: _isSaved ? 'Hapus dari simpanan' : 'Simpan lokasi',
+            tooltip: _isSaved ? 'Batal simpan tempat' : 'Simpan tempat',
             style: style,
             icon: Icon(_isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, size: 20),
             onPressed: _toggleSave,
@@ -236,7 +243,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
                         Semantics(
                           header: true,
                           child: Text(
-                            _location?.name ?? 'Lokasi tanpa nama',
+                            _location?.name ?? 'Tempat tanpa nama',
                             style: theme.textTheme.displaySmall,
                           ),
                         ),

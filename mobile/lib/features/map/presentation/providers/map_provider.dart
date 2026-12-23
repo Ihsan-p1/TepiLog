@@ -51,9 +51,11 @@ class MapNotifier extends Notifier<MapState> {
         lat: state.cameraPosition.latitude,
         lng: state.cameraPosition.longitude,
       );
+      if (!ref.mounted) return; // Signed out meanwhile.
 
       state = state.copyWith(locations: locations, isLoading: false);
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(isLoading: false, error: 'Gagal memuat peta');
     }
   }

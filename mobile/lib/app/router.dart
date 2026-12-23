@@ -12,6 +12,7 @@ import 'package:tepilog/features/post/presentation/screens/post_detail_screen.da
 import 'package:tepilog/features/post/presentation/screens/upload_screen.dart';
 import 'package:tepilog/features/trending/presentation/screens/trending_screen.dart';
 import 'package:tepilog/features/profile/presentation/screens/profile_screen.dart';
+import 'package:tepilog/features/profile/presentation/screens/saved_places_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -94,7 +95,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/trending',
                 name: 'trending',
-                builder: (context, state) => _legacy(const TrendingScreen()),
+                builder: (context, state) => const TrendingScreen(),
               ),
             ],
           ),
@@ -104,7 +105,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/profile',
                 name: 'profile',
-                builder: (context, state) => _legacy(const ProfileScreen()),
+                builder: (context, state) => const ProfileScreen(),
               ),
             ],
           ),
@@ -117,6 +118,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'upload',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => _legacy(const UploadScreen()),
+      ),
+      GoRoute(
+        path: '/saved',
+        name: 'saved',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SavedPlacesScreen(),
       ),
       GoRoute(
         path: '/location/:id',

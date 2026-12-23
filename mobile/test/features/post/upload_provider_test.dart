@@ -7,7 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
 import 'package:tepilog/features/post/presentation/providers/upload_provider.dart';
+import 'package:tepilog/features/auth/domain/user.dart';
+import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
+import 'package:tepilog/features/profile/presentation/providers/my_page_provider.dart';
+import 'package:tepilog/features/trending/presentation/providers/trending_provider.dart';
 import 'package:tepilog/shared/providers/dio_provider.dart';
+import 'package:tepilog/features/demo/presentation/demo_mode_provider.dart';
 
 /// Holds back its bytes until [release], like a large photo on slow storage.
 class _SlowFile extends Fake implements File {
@@ -26,6 +31,19 @@ class _SlowFile extends Fake implements File {
     await _gate.future;
     return _real.readAsBytes();
   }
+}
+
+class _SignedIn extends AuthNotifier {
+  @override
+  AuthState build() => AuthState(
+        status: AuthStatus.authenticated,
+        user: User(id: 'u', email: 'a@x.id', username: 'a', createdAt: DateTime(2025)),
+      );
+}
+
+class _NoDemo extends DemoModeNotifier {
+  @override
+  bool build() => false;
 }
 
 void main() {
@@ -98,5 +116,45 @@ void main() {
 
     expect(uploads.single['photo'], 'prau-01.jpg');
     expect(uploads.single['taken_at'], isNotNull);
+  });
+
+  test('a successful upload reloads Peta, Ramai and Saya', () async {
+    final asked = <String>[];
+    final dio = Dio()
+      ..interceptors.add(InterceptorsWrapper(onRequest: (o, h) {
+        asked.add('${o.method} ${o.path}');
+        h.resolve(Response(
+          requestOptions: o,
+          statusCode: 200,
+          data: o.method == 'GET'
+              ? []
+              : {
+                  'id': 'p',
+                  'media_url': 'asset:x',
+                  'media_type': 'photo',
+                  'uploaded_at': '2026-01-01T00:00:00.000Z',
+                  'user_id': 'u',
+                  'location_id': 'l',
+                },
+        ));
+      }));
+    final c = ProviderContainer.test(overrides: [
+      dioProvider.overrideWithValue(dio),
+      demoModeProvider.overrideWith(_NoDemo.new),
+      authProvider.overrideWith(_SignedIn.new),
+    ]);
+    c.listen(trendingProvider, (_, _) {});
+    c.listen(myPageProvider, (_, _) {});
+    await c.read(trendingProvider.future);
+    await c.read(myPageProvider.future);
+    asked.clear();
+
+    c.read(uploadProvider.notifier).setImage(undated);
+    await c.read(uploadProvider.notifier).upload(latitude: 0, longitude: 0);
+    await c.read(trendingProvider.future);
+    await c.read(myPageProvider.future);
+
+    expect(asked, containsAll(
+        ['GET /locations', 'GET /locations/trending', 'GET /users/me/posts', 'GET /saved']));
   });
 }

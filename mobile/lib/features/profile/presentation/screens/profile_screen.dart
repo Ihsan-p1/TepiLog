@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tepilog/app/theme.dart';
 import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
-import 'package:tepilog/features/post/data/post_repository.dart';
-import 'package:tepilog/shared/constants/api_constants.dart';
-import 'package:tepilog/shared/providers/dio_provider.dart';
-import 'package:tepilog/shared/widgets/tepi_image.dart';
+import 'package:tepilog/features/profile/presentation/providers/my_page_provider.dart';
+import 'package:tepilog/features/profile/presentation/widgets/my_place_section.dart';
+import 'package:tepilog/features/profile/presentation/widgets/saved_link.dart';
+import 'package:tepilog/features/profile/presentation/widgets/settings_sheet.dart';
+import 'package:tepilog/shared/widgets/tab_page.dart';
 
+const _months = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', //
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+/// Saya: my photos grouped by place, like the rest of the app.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -16,235 +22,114 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  Map<String, dynamic>? _profile;
-  List<PostModel> _posts = [];
-  bool _loading = true;
+  final _expanded = <String>{};
 
-  @override
-  void initState() {
-    super.initState();
-    _loadProfile();
-  }
-
-  Future<void> _loadProfile() async {
-    try {
-      final dio = ref.read(dioProvider);
-      final profileRes = await dio.get(ApiConstants.myProfile);
-      final postsRes = await dio.get(ApiConstants.myPosts);
-
-      final List postsData = postsRes.data;
-
-      setState(() {
-        _profile = profileRes.data;
-        _posts = postsData.map((json) => PostModel.fromJson(json)).toList();
-        _loading = false;
-      });
-    } catch (e) {
-      debugPrint('Profile error: $e');
-      setState(() => _loading = false);
-    }
+  /// "12 foto di 3 tempat · bergabung Juni 2025"
+  String _line(MyPage? page, DateTime? joined) {
+    final since = joined == null ? null : '${_months[joined.month - 1]}\u00A0${joined.year}';
+    final places = page?.places ?? const <MyPlace>[];
+    if (places.isEmpty) return since == null ? '' : 'Bergabung $since';
+    final photos = places.fold(0, (n, p) => n + p.photos.length);
+    final count = '$photos foto di ${places.length} tempat';
+    return since == null ? count : '$count · bergabung $since';
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(child: CircularProgressIndicator(color: Colors.white)),
-      );
-    }
+    final user = ref.watch(authProvider).user;
+    final page = ref.watch(myPageProvider);
+    final scheme = Theme.of(context).colorScheme;
 
-    final stats = _profile?['stats'] ?? {};
-
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        actions: [
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_horiz, color: Colors.white),
-            color: AppTheme.surface,
-            onSelected: (value) {
-              if (value == 'logout') {
-                ref.read(authProvider.notifier).logout();
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'logout',
-                child: Text('Logout', style: TextStyle(color: Colors.white)),
-              ),
-            ],
-          ),
-        ],
+    return TabPage(
+      title: user?.username ?? 'Saya',
+      line: _line(page.value?.userId == user?.id ? page.value : null, user?.createdAt.toLocal()),
+      action: IconButton(
+        tooltip: 'Pengaturan',
+        style: IconButton.styleFrom(
+          backgroundColor: scheme.surfaceContainer,
+          foregroundColor: scheme.onSurface,
+          fixedSize: const Size.square(48),
+        ),
+        icon: const Icon(Icons.tune_rounded, size: 22),
+        onPressed: () => showSettingsSheet(context),
       ),
-      body: CustomScrollView(
-        slivers: [
-          // Profile header
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                children: [
-                  // Avatar
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: AppTheme.surface,
-                    child: Text(
-                      (_profile?['username'] ?? '?')[0].toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Username
-                  Text(
-                    _profile?['username'] ?? '',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-
-                  // Joined date
-                  Text(
-                    _formatJoined(_profile?['created_at']),
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Stats row
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _StatItem(
-                        count: stats['posts'] ?? 0,
-                        label: 'posts',
-                      ),
-                      Container(
-                        width: 1,
-                        height: 28,
-                        color: AppTheme.border,
-                        margin: const EdgeInsets.symmetric(horizontal: 24),
-                      ),
-                      _StatItem(
-                        count: stats['locations'] ?? 0,
-                        label: 'locations',
-                      ),
-                      Container(
-                        width: 1,
-                        height: 28,
-                        color: AppTheme.border,
-                        margin: const EdgeInsets.symmetric(horizontal: 24),
-                      ),
-                      _StatItem(
-                        count: stats['saved'] ?? 0,
-                        label: 'saved',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-          ),
-
-          // Divider
-          const SliverToBoxAdapter(
-            child: Divider(color: AppTheme.border, height: 1),
-          ),
-
-          // Photo grid
-          _posts.isEmpty
-              ? SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.photo_camera_outlined,
-                            size: 48, color: AppTheme.border),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Belum ada foto',
-                          style: TextStyle(color: AppTheme.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : SliverPadding(
-                  padding: const EdgeInsets.all(2),
-                  sliver: SliverGrid(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final post = _posts[index];
-                        return GestureDetector(
-                          onTap: () => context.pushNamed(
-                            'post-detail',
-                            pathParameters: {'id': post.id},
-                          ),
-                          child: TepiImage(post.mediaUrl),
-                        );
-                      },
-                      childCount: _posts.length,
-                    ),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      crossAxisSpacing: 2,
-                      mainAxisSpacing: 2,
-                    ),
-                  ),
-                ),
-        ],
+      onRefresh: () => ref.refresh(myPageProvider.future),
+      slivers: asyncSlivers(
+        page,
+        keepOld: page.value?.userId == user?.id,
+        failure: 'Fotomu gagal dimuat.',
+        onRetry: () => ref.invalidate(myPageProvider),
+        data: _content,
       ),
     );
   }
 
-  String _formatJoined(String? dateStr) {
-    if (dateStr == null) return '';
-    final dt = DateTime.tryParse(dateStr);
-    if (dt == null) return '';
-    return 'joined ${dt.year}';
+  List<Widget> _content(MyPage page) {
+    return [
+      if (page.saved.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+          sliver: SliverToBoxAdapter(
+            child: SavedLink(saved: page.saved, onOpen: () => context.pushNamed('saved')),
+          ),
+        ),
+      if (page.places.isEmpty)
+        const SliverToBoxAdapter(child: _NoPhotos())
+      else
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverList.builder(
+            itemCount: page.places.length,
+            itemBuilder: (context, i) {
+              final place = page.places[i];
+              return Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: MyPlaceSection(
+                  place: place,
+                  expanded: _expanded.contains(place.id),
+                  onToggle: () => setState(() =>
+                      _expanded.remove(place.id) || _expanded.add(place.id)),
+                  onOpenPlace: () =>
+                      context.pushNamed('location-detail', pathParameters: {'id': place.id}),
+                  onOpenPhoto: (photo) =>
+                      context.pushNamed('post-detail', pathParameters: {'id': photo.id}),
+                ),
+              );
+            },
+          ),
+        ),
+    ];
   }
 }
 
-class _StatItem extends StatelessWidget {
-  final int count;
-  final String label;
-
-  const _StatItem({required this.count, required this.label});
+class _NoPhotos extends StatelessWidget {
+  const _NoPhotos();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          count.toString(),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 150, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text('Belum ada foto', style: theme.textTheme.headlineSmall),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppTheme.textSecondary,
-            fontSize: 12,
+          const SizedBox(height: 8),
+          Text(
+            'Foto yang kamu unggah akan terkumpul di sini, dikelompokkan per tempat.',
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
-        ),
-      ],
+          const SizedBox(height: 22),
+          FilledButton(
+            onPressed: () => context.pushNamed('upload'),
+            child: const Text('Unggah foto pertama'),
+          ),
+        ],
+      ),
     );
   }
 }

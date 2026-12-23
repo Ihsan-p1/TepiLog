@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:tepilog/shared/constants/api_constants.dart';
+import 'package:tepilog/shared/providers/dio_provider.dart';
 import 'package:tepilog/features/auth/domain/user.dart';
 import 'package:tepilog/features/auth/domain/auth_response.dart';
 
@@ -21,10 +21,10 @@ class AuthRepository {
         'password': password,
         'username': username,
       },
+      options: _ownSession,
     );
 
     final data = response.data as Map<String, dynamic>;
-    debugPrint('Register response: $data');
 
     // Backend returns: { user: {...}, accessToken, refreshToken }
     final userData = data['user'] as Map<String, dynamic>;
@@ -44,10 +44,10 @@ class AuthRepository {
         'email': email,
         'password': password,
       },
+      options: _ownSession,
     );
 
     final data = response.data as Map<String, dynamic>;
-    debugPrint('Login response: $data');
 
     // Backend returns: { user: {...}, accessToken, refreshToken }
     final userData = data['user'] as Map<String, dynamic>;
@@ -57,12 +57,15 @@ class AuthRepository {
     );
   }
 
-  Future<AuthResponse> refreshToken(String refreshToken) async {
-    final response = await _dio.post(
-      ApiConstants.refresh,
+  /// Ends one session on the server. The refresh token is proof enough, so an
+  /// expired access token does not get in the way.
+  Future<void> logout(String refreshToken) async {
+    await _dio.post(
+      ApiConstants.logout,
       data: {'refreshToken': refreshToken},
+      options: _ownSession,
     );
-
-    return AuthResponse.fromJson(response.data as Map<String, dynamic>);
   }
+
+  static final _ownSession = Options(extra: {kOwnSession: true});
 }

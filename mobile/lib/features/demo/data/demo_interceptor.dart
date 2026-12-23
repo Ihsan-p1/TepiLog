@@ -48,9 +48,13 @@ class DemoInterceptor extends Interceptor {
       case ('GET', ['locations']):
         return _ok(store.locations());
       case ('GET', ['locations', 'trending']):
-        final list = store.locations()
-          ..sort((a, b) => (b['post_count'] as int).compareTo(a['post_count'] as int));
-        return _ok(list);
+        final lat = double.tryParse('${q['lat']}');
+        final lng = double.tryParse('${q['lng']}');
+        // Like the server: NaN fails both comparisons.
+        if (!((lat?.abs() ?? 91) <= 90 && (lng?.abs() ?? 181) <= 180)) {
+          return _error(400, 'Latitude dan Longitude wajib diisi');
+        }
+        return _ok(store.trending(lat!, lng!));
       case ('GET', ['locations', 'search']):
         return _ok(store.searchLocations('${q['q'] ?? ''}'));
       case ('GET', ['locations', final id]):

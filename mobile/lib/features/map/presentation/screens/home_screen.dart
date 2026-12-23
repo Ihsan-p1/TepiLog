@@ -48,7 +48,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         zIndexInt: selected ? 1 : 0,
         // The title names the pin for TalkBack. consumeTapEvents stops the
         // map from opening the white info window on tap.
-        infoWindow: InfoWindow(title: '${loc.name ?? 'Lokasi tanpa nama'}, ${placeLine(loc)}'),
+        infoWindow: InfoWindow(title: '${loc.name ?? 'Tempat tanpa nama'}, ${placeLine(loc)}'),
         consumeTapEvents: true,
         onTap: () => setState(() => _selectedId = loc.id),
       ));

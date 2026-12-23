@@ -72,6 +72,36 @@ class DemoStore {
         };
       }).toList();
 
+  /// Like the backend's trending query: places with photos within 50 km,
+  /// most photos uploaded in the last 7 days first, then most photos, at most 20.
+  List<Map<String, dynamic>> trending(double lat, double lng) {
+    final since = DateTime.now().subtract(const Duration(days: 7));
+    final posts = _read('posts');
+    final list = [
+      for (final loc in locations())
+        if (loc['cover_url'] != null)
+          {
+            ...loc,
+            'distance': distanceMeters(lat, lng, (loc['latitude'] as num).toDouble(),
+                (loc['longitude'] as num).toDouble()),
+            'recent_posts': posts
+                .where((p) =>
+                    p['location_id'] == loc['id'] &&
+                    DateTime.parse(p['uploaded_at'] as String).isAfter(since))
+                .length,
+          },
+    ]..removeWhere((l) => (l['distance'] as double) > 50000);
+    list.sort((a, b) {
+        for (final key in ['recent_posts', 'post_count']) {
+          final order = (b[key] as int).compareTo(a[key] as int);
+          if (order != 0) return order;
+        }
+        final nearer = (a['distance'] as double).compareTo(b['distance'] as double);
+        return nearer != 0 ? nearer : (a['id'] as String).compareTo(b['id'] as String);
+      });
+    return list.take(20).toList();
+  }
+
   Map<String, dynamic>? location(String id) {
     final loc = _find('locations', id);
     if (loc == null) return null;
@@ -221,10 +251,11 @@ class DemoStore {
   List<Map<String, dynamic>> saved() {
     final list = _read('saved')
       ..sort((a, b) => (b['saved_at'] as String).compareTo(a['saved_at'] as String));
+    final places = locations();
     return [
       for (final s in list)
-        if (_find('locations', s['location_id'] as String) case final loc?)
-          {..._withPostCount(loc), 'saved_at': s['saved_at']},
+        for (final loc in places)
+          if (loc['id'] == s['location_id']) {...loc, 'saved_at': s['saved_at']},
     ];
   }
 

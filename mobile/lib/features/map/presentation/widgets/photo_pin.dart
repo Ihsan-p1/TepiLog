@@ -44,9 +44,7 @@ Future<Uint8List> paintPhotoPin({
 }) async {
   final size = selected ? PhotoPinSize.selected : PhotoPinSize.normal;
   const m = PhotoPinSize._margin;
-  final image = await _load(
-    ResizeImage(photo, width: 256, height: 256, policy: ResizeImagePolicy.fit),
-  );
+  final image = await _load(photo);
 
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder)..scale(devicePixelRatio);
@@ -143,7 +141,7 @@ final photoPinProvider =
   final app = key.brightness == Brightness.light ? AppTheme.lightScheme : AppTheme.darkScheme;
   final photo = await ref.watch(photoSchemeProvider((key.url, key.brightness)).future);
   final png = await paintPhotoPin(
-    photo: tepiImageProvider(key.url),
+    photo: tepiThumb(key.url),
     count: key.count,
     ring: photo?.primary ?? app.primary,
     onRing: photo?.onPrimary ?? app.onPrimary,

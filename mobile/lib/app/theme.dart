@@ -70,8 +70,17 @@ class AppTheme {
   static ThemeData get dark => _build(darkScheme);
 
   static ThemeData _build(ColorScheme scheme) {
+    // google_fonts has one family per weight, so bold has to be asked for here;
+    // a later copyWith(fontWeight:) keeps the regular font file.
+    final plain = ThemeData(brightness: scheme.brightness).textTheme;
+    TextStyle? bold(TextStyle? style) => style?.copyWith(fontWeight: FontWeight.w700);
     final base = GoogleFonts.plusJakartaSansTextTheme(
-      ThemeData(brightness: scheme.brightness).textTheme,
+      plain.copyWith(
+        titleMedium: bold(plain.titleMedium),
+        titleSmall: bold(plain.titleSmall),
+        labelLarge: bold(plain.labelLarge),
+        labelSmall: bold(plain.labelSmall),
+      ),
     ).apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
 
     // Titles: weight 800, tracking tightened with size (about -0.03em).
@@ -93,15 +102,15 @@ class AppTheme {
         displaySmall: title(34),
         headlineSmall: title(24),
         titleLarge: title(20),
-        titleMedium: base.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        titleMedium: base.titleMedium?.copyWith(letterSpacing: -0.2),
         bodyMedium: base.bodyMedium?.copyWith(fontSize: 15, letterSpacing: -0.1),
         bodySmall: base.bodySmall?.copyWith(
           fontSize: 13,
+          letterSpacing: 0,
           color: scheme.onSurfaceVariant,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
         labelSmall: base.labelSmall?.copyWith(
-          fontWeight: FontWeight.w700,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),

@@ -16,8 +16,8 @@ class TokenStorage {
     required String accessToken,
     required String refreshToken,
   }) async {
-    await _box.put(_accessTokenKey, accessToken);
-    await _box.put(_refreshTokenKey, refreshToken);
+    // Together: signing out between two writes would leave half a session.
+    await _box.putAll({_accessTokenKey: accessToken, _refreshTokenKey: refreshToken});
   }
 
   String? get accessToken => _box.get(_accessTokenKey) as String?;

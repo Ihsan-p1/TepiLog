@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tepilog/app/theme.dart';
 import 'package:tepilog/shared/providers/photo_scheme_provider.dart';
 import 'package:tepilog/shared/widgets/tepi_image.dart';
 
@@ -31,6 +34,42 @@ void main() {
         expect(scheme.brightness, brightness);
       }
     });
+  });
+
+  testWidgets('a dusk photo still lends a colour, not near-black', (tester) async {
+    await tester.runAsync(() async {
+      final scheme =
+          await schemeFromPhoto(FileImage(File('assets/demo/prau/prau-07.jpg')), Brightness.light);
+      final accent = HSLColor.fromColor(scheme!.primary);
+      expect(accent.lightness, greaterThan(0.2));
+      expect(accent.saturation, greaterThan(0.3));
+    });
+  });
+
+  testWidgets('finding the colour does not hold up the app', (tester) async {
+    await tester.runAsync(() async {
+      final photo = FileImage(File('assets/demo/prau/prau-12.jpg'));
+      await seedFromPhoto(photo); // Warm up: decoding and the first isolate.
+      var longest = Duration.zero;
+      final clock = Stopwatch()..start();
+      final ticks = Timer.periodic(const Duration(milliseconds: 1), (_) {
+        if (clock.elapsed > longest) longest = clock.elapsed;
+        clock.reset();
+      });
+      final seed = await seedFromPhoto(photo);
+      ticks.cancel();
+      expect(seed, isNotNull);
+      expect(longest, lessThan(const Duration(milliseconds: 80)));
+    });
+  });
+
+  testWidgets('bold styles load the bold font file', (tester) async {
+    for (final style in [
+      AppTheme.light.textTheme.titleMedium,
+      AppTheme.light.textTheme.labelLarge,
+    ]) {
+      expect(style!.fontFamily, 'PlusJakartaSans_700');
+    }
   });
 
   testWidgets('a photo that fails to load gives no scheme', (tester) async {

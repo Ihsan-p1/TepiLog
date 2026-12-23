@@ -28,26 +28,41 @@ String mapCountLine(MapState state) {
 
 /// The selected place as its newest photo, floating above the tab bar.
 class PlaceCard extends StatelessWidget {
-  const PlaceCard({super.key, required this.location, required this.onOpen});
+  const PlaceCard({
+    super.key,
+    required this.location,
+    required this.onOpen,
+    this.cardHeight = height,
+    this.line,
+    this.label,
+  });
 
   static const height = 168.0;
 
   final Location location;
   final VoidCallback onOpen;
+  final double cardHeight;
+
+  /// Replaces the photo count and years under the name.
+  final String? line;
+
+  /// Replaces what a screen reader says for the card.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final name = location.name ?? 'Lokasi tanpa nama';
+    final name = location.name ?? 'Tempat tanpa nama';
+    final line = this.line ?? placeLine(location);
     final radius = BorderRadius.circular(24);
 
     return Semantics(
       button: true,
-      label: 'Buka $name, ${placeLine(location)}',
+      label: label ?? 'Buka $name, $line',
       excludeSemantics: true,
       onTap: onOpen,
       child: Container(
-        height: height,
+        height: cardHeight,
         decoration: BoxDecoration(
           borderRadius: radius,
           boxShadow: const [
@@ -64,40 +79,40 @@ class PlaceCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   if (location.coverUrl != null) TepiImage(location.coverUrl!),
-                  // Bottom shade so white type reads on any photo.
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: [0.35, 1],
-                        colors: [Color(0x00000000), Color(0xB3000000)],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 18,
-                    right: 18,
-                    bottom: 16,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.headlineSmall?.copyWith(color: Colors.white),
+                  // The shade grows with the text, so white type reads on a
+                  // bright photo at every text size.
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 72),
+                          child: const _Shade(from: 0, to: 0.5, child: SizedBox.expand()),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          placeLine(location),
-                          style: text.bodySmall?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.86),
+                      ),
+                      _Shade(
+                        from: 0.5,
+                        to: 0.7,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                // The small card has room for one line only.
+                                maxLines: cardHeight > height ? 3 : 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.headlineSmall?.copyWith(color: Colors.white),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(line, style: text.bodySmall?.copyWith(color: Colors.white)),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -107,4 +122,28 @@ class PlaceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A black fade between two opacities, from top to bottom.
+class _Shade extends StatelessWidget {
+  const _Shade({required this.from, required this.to, required this.child});
+
+  final double from;
+  final double to;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.black.withValues(alpha: from),
+              Colors.black.withValues(alpha: to),
+            ],
+          ),
+        ),
+        child: child,
+      );
 }

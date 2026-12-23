@@ -18,8 +18,12 @@ class _FakeDemoMode extends DemoModeNotifier {
   Future<void> enter() async => state = true;
 }
 
-/// No Hive box in widget tests; entering demo only needs clear() to succeed.
+/// No Hive box in widget tests; entering demo finds no session to end.
 class _NoTokens extends TokenStorage {
+  @override
+  String? get accessToken => null;
+  @override
+  String? get refreshToken => null;
   @override
   Future<void> clear() async {}
 }

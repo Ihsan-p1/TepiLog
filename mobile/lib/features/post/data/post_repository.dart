@@ -193,6 +193,13 @@ class PostRepository {
     return PostModel.fromJson(response.data);
   }
 
+  /// The signed-in user's photos, last uploaded first.
+  Future<List<PostModel>> getMyPosts() async {
+    final response = await _dio.get(ApiConstants.myPosts);
+    final List data = response.data;
+    return data.map((json) => PostModel.fromJson(json)).toList();
+  }
+
   /// Delete post
   Future<void> deletePost(String id) async {
     await _dio.delete('${ApiConstants.posts}/$id');

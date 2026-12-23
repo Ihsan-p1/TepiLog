@@ -529,6 +529,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       locationName: _locationNameController.text.isEmpty ? null : _locationNameController.text,
     );
 
+    if (!mounted) return;
     final newState = ref.read(uploadProvider);
 
     if (newState.status == UploadStatus.success && mounted) {

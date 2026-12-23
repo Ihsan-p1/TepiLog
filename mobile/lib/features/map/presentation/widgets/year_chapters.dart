@@ -118,6 +118,7 @@ class YearChapterView extends StatelessWidget {
             post: cover,
             radius: 16,
             aspectRatio: 3 / 2,
+            thumb: null,
             onTap: () => onOpen(cover),
           ),
         ),
@@ -160,6 +161,8 @@ class PhotoTile extends StatelessWidget {
     required this.radius,
     required this.onTap,
     this.aspectRatio = 1,
+    this.name = 'Foto',
+    this.thumb = kThumb,
   });
 
   final PostModel post;
@@ -167,13 +170,19 @@ class PhotoTile extends StatelessWidget {
   final VoidCallback onTap;
   final double aspectRatio;
 
+  /// What a screen reader says before the date.
+  final String name;
+
+  /// Edge of the square photo to load, or null for the whole photo.
+  final int? thumb;
+
   @override
   Widget build(BuildContext context) {
     final t = post.takenAt;
     final shape = BorderRadius.circular(radius);
     return Semantics(
       button: true,
-      label: t == null ? 'Foto tanpa tanggal' : 'Foto ${t.day} ${_months[t.month - 1]} ${t.year}',
+      label: t == null ? '$name tanpa tanggal' : '$name ${t.day} ${_months[t.month - 1]} ${t.year}',
       excludeSemantics: true,
       onTap: onTap,
       child: AspectRatio(
@@ -183,7 +192,9 @@ class PhotoTile extends StatelessWidget {
           child: Material(
             color: Theme.of(context).colorScheme.surfaceContainerHigh,
             child: Ink.image(
-              image: tepiImageProvider(post.mediaUrl),
+              image: thumb == null
+                  ? tepiImageProvider(post.mediaUrl)
+                  : tepiThumb(post.mediaUrl, thumb!),
               fit: BoxFit.cover,
               child: InkWell(onTap: onTap),
             ),

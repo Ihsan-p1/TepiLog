@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,7 +7,11 @@ import 'package:tepilog/features/auth/data/auth_repository.dart';
 import 'package:tepilog/features/auth/domain/user.dart';
 import 'package:tepilog/features/demo/data/demo_store.dart';
 import 'package:tepilog/features/demo/presentation/demo_mode_provider.dart';
+import 'package:tepilog/features/map/presentation/providers/map_provider.dart';
+import 'package:tepilog/features/post/presentation/providers/upload_provider.dart';
 import 'package:tepilog/shared/providers/dio_provider.dart';
+
+const kSessionExpired = 'Sesi berakhir. Masuk lagi untuk melanjutkan.';
 
 // Auth state
 enum AuthStatus { initial, authenticated, unauthenticated, loading }
@@ -142,7 +148,7 @@ class AuthNotifier extends Notifier<AuthState> {
   /// Ends any real session first: demo can be entered from the wake screen
   /// while signed in, and leaving demo must not bring that account back.
   Future<void> enterDemo() async {
-    await ref.read(tokenStorageProvider).clear();
+    await _endSession();
     await ref.read(demoModeProvider.notifier).enter();
     state = _demoState;
   }
@@ -154,13 +160,43 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Future<void> logout() async {
     if (ref.read(demoModeProvider)) {
-      await ref.read(demoModeProvider.notifier).exit();
+      // First, or Saya asks the real server for this user's photos.
       state = const AuthState(status: AuthStatus.unauthenticated);
+      await ref.read(demoModeProvider.notifier).exit();
+      _forgetUser();
       return;
     }
-    final tokenStorage = ref.read(tokenStorageProvider);
-    await tokenStorage.clear();
+    await _endSession();
     state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+
+  /// The server refused to renew the session: it ran out, or was ended from
+  /// another device.
+  void sessionExpired() {
+    _forgetUser();
+    state = const AuthState(status: AuthStatus.unauthenticated, error: kSessionExpired);
+  }
+
+  /// What the next person on this phone must not find: the photo picked for
+  /// upload and the area of the map.
+  void _forgetUser() {
+    ref.invalidate(uploadProvider);
+    ref.invalidate(mapProvider);
+  }
+
+  /// Forgets the tokens at once, then tells the server in the background, so
+  /// signing out never waits for the network.
+  /// ponytail: offline, the server keeps the session until its refresh token
+  /// expires; a retry queue would have to keep that token on the phone.
+  Future<void> _endSession() async {
+    final tokens = ref.read(tokenStorageProvider);
+    final refresh = tokens.refreshToken;
+    final repo = _authRepo;
+    await tokens.clear();
+    _forgetUser();
+    if (refresh == null) return;
+    unawaited(repo.logout(refresh).catchError(
+        (Object e) => debugPrint('Logout not confirmed by the server (${e.runtimeType})')));
   }
 }
 

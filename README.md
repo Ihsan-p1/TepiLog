@@ -48,13 +48,14 @@ EXIF timestamps are central to this. When you upload a photo, TepiLog reads the 
 
 ### Trending nearby
 - Ranked locations within 50 km radius
-- Sorted by upload activity in the last 7 days
-- Shows distance and post count per location
+- Sorted by photos uploaded in the last 7 days around the centre of the map
+- Shows each place's cover, new photo count and distance
+- In a quiet week it lists the places with the most photos instead
 
 ### Profile
-- Stats: posts · locations visited · saved
-- Full photo grid of user's posts
-- Logout
+- The user's photos grouped by place, last uploaded place first
+- Saved places
+- Settings with logout, which also revokes the session on the server
 
 ## Tech stack
 

@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tepilog/features/map/presentation/providers/map_provider.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
+import 'package:tepilog/features/profile/presentation/providers/my_page_provider.dart';
+import 'package:tepilog/features/trending/presentation/providers/trending_provider.dart';
 import 'package:tepilog/shared/providers/dio_provider.dart';
 
 enum UploadStatus { idle, pickingImage, extractingExif, uploading, success, error }
@@ -57,8 +61,9 @@ class UploadNotifier extends Notifier<UploadState> {
 
   Future<DateTime?> _extractExif(File image) async {
     final exifDate = await _postRepo.extractExifDate(image);
-    // Another photo was picked while this one was being read.
-    if (state.selectedImage != image) return exifDate;
+    // Another photo was picked while this one was being read, or the user
+    // signed out.
+    if (!ref.mounted || state.selectedImage != image) return exifDate;
     state = state.copyWith(
       status: state.status == UploadStatus.extractingExif ? UploadStatus.idle : state.status,
       exifDate: exifDate,
@@ -80,6 +85,8 @@ class UploadNotifier extends Notifier<UploadState> {
     try {
       // A fast tap would otherwise send the photo as undated.
       final takenAt = await _exifRead;
+      // Signed out meanwhile: this photo must not go out under the next user.
+      if (!ref.mounted) return;
       final post = await _postRepo.createPost(
         photo: photo,
         latitude: latitude,
@@ -88,13 +95,19 @@ class UploadNotifier extends Notifier<UploadState> {
         takenAt: takenAt,
         locationName: locationName,
       );
+      if (!ref.mounted) return;
 
       state = state.copyWith(
         status: UploadStatus.success,
         createdPost: post,
       );
+      // All three tabs may be loaded already, without this photo.
+      unawaited(ref.read(mapProvider.notifier).loadNearbyLocations());
+      ref.invalidate(trendingProvider);
+      ref.invalidate(myPageProvider);
     } catch (e) {
       debugPrint('Upload error detailed: $e');
+      if (!ref.mounted) return;
       state = state.copyWith(
         status: UploadStatus.error,
         error: 'Gagal mengupload foto. Silakan coba lagi.',

@@ -35,6 +35,37 @@ describeDb('Input limits (integration)', () => {
     expect(uploadToCloudinary).not.toHaveBeenCalled();
   });
 
+  it('names the limit when a photo is too large', async () => {
+    const res = await as(request(app).post('/api/posts')).attach(
+      'photo',
+      Buffer.alloc(10 * 1024 * 1024 + 1),
+      { filename: 'a.jpg', contentType: 'image/jpeg' }
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Ukuran foto maksimal 10 MB');
+  });
+
+  it.each([
+    ['caption', 'x'.repeat(1001)],
+    ['caption', 'a\0b'],
+    ['location_name', 'a\0b'],
+  ])('refuses %s that is too long or holds a NUL %#', async (field, value) => {
+    const res = await as(request(app).post('/api/posts'))
+      .field('latitude', '-7')
+      .field('longitude', '109')
+      .field(field, value)
+      .attach('photo', Buffer.from('x'), { filename: 'a.jpg', contentType: 'image/jpeg' });
+
+    expect(res.status).toBe(400);
+    expect(uploadToCloudinary).not.toHaveBeenCalled();
+  });
+
+  it.each(['a\0b', 'x'.repeat(101), '   '])('finds nothing for an odd search %#', async (q) => {
+    const res = await request(app).get('/api/locations/search').query({ q });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+  });
+
   it.each(['-1', '0', 'abc'])('refuses radius %s', async (radius) => {
     const res = await request(app).get('/api/locations').query({ lat: 0, lng: 0, radius });
     expect(res.status).toBe(400);

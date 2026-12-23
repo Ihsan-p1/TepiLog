@@ -121,6 +121,29 @@ describeDb('Ranked and saved places (integration)', () => {
     });
   });
 
+  describe('GET /api/locations/search', () => {
+    const search = (q) => request(app).get('/api/locations/search').query({ q });
+
+    it('finds places by part of the name, most photos first, with cover and years', async () => {
+      await place('Bukit Prau', [HOUR]);
+      await place('Gunung Prau', [HOUR, HOUR]);
+      await place('Telaga Warna', [HOUR]);
+
+      const res = await search('prau');
+
+      expect(res.status).toBe(200);
+      expect(res.body.map((l) => l.name)).toEqual(['Gunung Prau', 'Bukit Prau']);
+      expect(res.body[0].cover_url).toBe('https://img/Gunung Prau-1.jpg');
+      expect(res.body[0].last_taken_at).toBe('2021-01-01T00:00:00.000Z');
+    });
+
+    it('reads % and _ as themselves', async () => {
+      await place('Prau', [HOUR]);
+      expect((await search('%%')).body).toEqual([]);
+      expect((await search('P__u')).body).toEqual([]);
+    });
+  });
+
   describe('GET /api/saved', () => {
     it('returns saved places newest save first, with cover and capture span', async () => {
       const first = await place('pertama', [HOUR, HOUR]);

@@ -2,10 +2,19 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/db');
-const { validateEmail, validatePassword } = require('../utils/validators');
+const {
+  normalizeEmail,
+  validateEmail,
+  validatePassword,
+  validateUsername,
+} = require('../utils/validators');
 
 const hashToken = (token) =>
   crypto.createHash('sha256').update(token).digest('hex');
+
+// Hash dari kata sandi acak yang tidak disimpan, dengan cost yang sama seperti
+// saat register.
+const NO_USER_HASH = bcrypt.hashSync(crypto.randomUUID(), 12);
 
 const userPublicFields = {
   id: true,
@@ -50,15 +59,23 @@ const issueTokens = async (user, db = prisma) => {
 // POST /api/auth/register
 const register = async (req, res, next) => {
   try {
-    const { email, password, username } = req.body;
+    const { password } = req.body;
+    const email = normalizeEmail(req.body.email);
+    const username =
+      typeof req.body.username === 'string' ? req.body.username.trim() : req.body.username;
 
     if (!email || !password || !username) {
-      return res.status(400).json({ error: 'Email, password, dan username wajib diisi' });
+      return res.status(400).json({ error: 'Email, kata sandi, dan nama pengguna wajib diisi' });
     }
 
     const emailError = validateEmail(email);
     if (emailError) {
       return res.status(400).json({ error: emailError });
+    }
+
+    const usernameError = validateUsername(username);
+    if (usernameError) {
+      return res.status(400).json({ error: usernameError });
     }
 
     const passwordError = validatePassword(password);
@@ -84,20 +101,19 @@ const register = async (req, res, next) => {
 // POST /api/auth/login
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { password } = req.body;
+    const email = normalizeEmail(req.body.email);
 
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email dan password wajib diisi' });
+    if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
+      return res.status(400).json({ error: 'Email dan kata sandi wajib diisi' });
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
     // Bandingkan hash walau user tidak ada untuk mencegah timing/user enumeration.
-    const isMatch = user && user.password
-      ? await bcrypt.compare(password, user.password)
-      : false;
+    const isMatch = await bcrypt.compare(password, user?.password || NO_USER_HASH);
 
     if (!user || !isMatch) {
-      return res.status(401).json({ error: 'Email atau password salah' });
+      return res.status(401).json({ error: 'Email atau kata sandi salah' });
     }
 
     const tokens = await issueTokens(user);

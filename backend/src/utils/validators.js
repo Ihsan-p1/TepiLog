@@ -2,16 +2,30 @@
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Text PostgreSQL can store: it refuses a NUL byte. */
+const isText = (value, max) =>
+  typeof value === 'string' && value.length <= max && !value.includes('\0');
+
 /**
  * Validate an email address.
  * @returns {string|null} error message, or null if valid
  */
 const validateEmail = (email) => {
-  if (typeof email !== 'string' || !EMAIL_REGEX.test(email)) {
+  if (!isText(email, 255) || !EMAIL_REGEX.test(email)) {
     return 'Format email tidak valid';
   }
   return null;
 };
+
+/** One spelling per address: an email is the same in any letter case. */
+const normalizeEmail = (email) => (typeof email === 'string' ? email.trim().toLowerCase() : email);
+
+/**
+ * Validate a username (already trimmed).
+ * @returns {string|null} error message, or null if valid
+ */
+const validateUsername = (username) =>
+  isText(username, 50) && username.length >= 3 ? null : 'Nama pengguna 3 sampai 50 karakter';
 
 /**
  * Validate password strength.
@@ -20,10 +34,14 @@ const validateEmail = (email) => {
  */
 const validatePassword = (password) => {
   if (typeof password !== 'string' || password.length < 8) {
-    return 'Password minimal 8 karakter';
+    return 'Kata sandi minimal 8 karakter';
+  }
+  // bcrypt ignores everything after byte 72.
+  if (Buffer.byteLength(password) > 72) {
+    return 'Kata sandi maksimal 72 karakter';
   }
   if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-    return 'Password harus mengandung minimal 1 huruf dan 1 angka';
+    return 'Kata sandi harus mengandung minimal 1 huruf dan 1 angka';
   }
   return null;
 };
@@ -40,4 +58,15 @@ const parseCoordinates = (lat, lng) => {
   return Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? point : null;
 };
 
-module.exports = { validateEmail, validatePassword, parseCoordinates };
+const UUID_REGEX = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const isUuid = (value) => typeof value === 'string' && UUID_REGEX.test(value);
+
+module.exports = {
+  isText,
+  isUuid,
+  normalizeEmail,
+  parseCoordinates,
+  validateEmail,
+  validatePassword,
+  validateUsername,
+};

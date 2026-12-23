@@ -1,6 +1,6 @@
 const geoService = require('../services/geo.service');
 const prisma = require('../config/db');
-const { parseCoordinates } = require('../utils/validators');
+const { isText, parseCoordinates } = require('../utils/validators');
 
 const MAX_RADIUS_METER = 50000; // 50km radius as per TDD
 
@@ -104,20 +104,25 @@ const getTrendingLocations = async (req, res, next) => {
 // GET /api/locations/search?q=
 const searchLocations = async (req, res, next) => {
   try {
-    const { q } = req.query;
     // ?q=a&q=b menjadi array.
-    if (typeof q !== 'string' || q.length < 2) return res.json([]);
+    if (!isText(req.query.q, 100)) return res.json([]);
+    const q = req.query.q.trim();
+    if (q.length < 2) return res.json([]);
 
-    const locations = await prisma.location.findMany({
-      where: {
-        name: {
-          contains: q,
-          mode: 'insensitive',
-        },
-      },
-      orderBy: { post_count: 'desc' },
-      take: 5,
-    });
+    // strpos, bukan LIKE: % dan _ dari pengguna bukan wildcard.
+    const locations = await prisma.$queryRaw`
+      WITH found AS (
+        SELECT id FROM locations
+        WHERE strpos(lower(name), lower(${q})) > 0
+        ORDER BY post_count DESC, id
+        LIMIT 5
+      )
+      SELECT ${geoService.placeColumns}
+      FROM found
+      JOIN locations l ON l.id = found.id
+      ${geoService.placeJoins}
+      ORDER BY l.post_count DESC, l.id;
+    `;
 
     res.json(locations);
   } catch (error) {

@@ -9,7 +9,8 @@ class PostModel {
   final String mediaUrl;
   final String mediaType;
   final String? caption;
-  final DateTime takenAt;
+  /// When the photo was taken; null when the file carries no capture date.
+  final DateTime? takenAt;
   final DateTime uploadedAt;
   final String userId;
   final String locationId;
@@ -22,7 +23,7 @@ class PostModel {
     required this.mediaUrl,
     required this.mediaType,
     this.caption,
-    required this.takenAt,
+    this.takenAt,
     required this.uploadedAt,
     required this.userId,
     required this.locationId,
@@ -37,7 +38,7 @@ class PostModel {
       mediaUrl: json['media_url'],
       mediaType: json['media_type'],
       caption: json['caption'],
-      takenAt: DateTime.parse(json['taken_at']).toLocal(),
+      takenAt: DateTime.tryParse(json['taken_at'] ?? '')?.toLocal(),
       uploadedAt: DateTime.parse(json['uploaded_at']),
       userId: json['user_id'],
       locationId: json['location_id'],
@@ -46,6 +47,16 @@ class PostModel {
       commentCount: json['_count']?['comments'] ?? 0,
     );
   }
+
+  /// Sorts by capture time, undated photos last in both directions. The id
+  /// settles ties the way the API does.
+  static int Function(PostModel, PostModel) byCapture({required bool newestFirst}) => (a, b) {
+        final (ta, tb) = (a.takenAt, b.takenAt);
+        if ((ta == null) != (tb == null)) return ta == null ? 1 : -1;
+        final byTime = ta == null ? 0 : ta.compareTo(tb!);
+        final order = byTime != 0 ? byTime : a.id.compareTo(b.id);
+        return newestFirst ? -order : order;
+      };
 }
 
 class PostUser {
@@ -87,7 +98,7 @@ class PostRepository {
 
   PostRepository(this._dio);
 
-  /// Extract EXIF DateTimeOriginal from an image file
+  /// Extract EXIF DateTimeOriginal from an image file; null when it has none.
   Future<DateTime?> extractExifDate(File file) async {
     try {
       final bytes = await file.readAsBytes();
@@ -99,7 +110,10 @@ class PostRepository {
         final parts = dateStr.split(' ');
         if (parts.length == 2) {
           final datePart = parts[0].replaceAll(':', '-');
-          return DateTime.tryParse('$datePart ${parts[1]}');
+          final date = DateTime.tryParse('$datePart ${parts[1]}');
+          // A camera whose clock was never set writes 0000:00:00, which Dart
+          // reads as a day in the year -1.
+          return date != null && date.year > 0 ? date : null;
         }
       }
     } catch (e) {
@@ -108,30 +122,45 @@ class PostRepository {
     return null;
   }
 
-  /// Upload post with photo
+  /// Upload post with photo.
+  ///
+  /// [id] is made once per picked photo: the server answers a second upload
+  /// under the same id with the photo it already has.
   Future<PostModel> createPost({
-    required File photo,
+    required String id,
+    required Uint8List photo,
     required double latitude,
     required double longitude,
     String? caption,
     DateTime? takenAt,
     String? locationName,
+    CancelToken? cancel,
+    ProgressCallback? onSend,
   }) async {
     final formData = FormData.fromMap({
-      'photo': await MultipartFile.fromFile(photo.path, filename: photo.path.split('/').last),
+      'id': id,
+      'photo': MultipartFile.fromBytes(photo, filename: 'foto.jpg'),
       'latitude': latitude.toString(),
       'longitude': longitude.toString(),
       'caption': ?caption,
       // UTC with a Z: the backend's `new Date()` reads a zoneless string in
       // the server's own time zone.
-      'taken_at': (takenAt ?? DateTime.now()).toUtc().toIso8601String(),
+      'taken_at': ?takenAt?.toUtc().toIso8601String(),
       'location_name': ?locationName,
     });
 
     final response = await _dio.post(
       ApiConstants.posts,
       data: formData,
-      options: Options(contentType: 'multipart/form-data'),
+      cancelToken: cancel,
+      onSendProgress: onSend,
+      options: Options(
+        contentType: 'multipart/form-data',
+        sendTimeout: const Duration(minutes: 2),
+        // The server passes the photo on to storage before it answers. Giving up
+        // sooner would call a stored photo failed.
+        receiveTimeout: const Duration(seconds: 60),
+      ),
     );
     return PostModel.fromJson(response.data);
   }
@@ -159,10 +188,31 @@ class PostRepository {
     );
   }
 
+  /// Every photo of a place, page by page, newest first.
+  /// ponytail: pages of 50, at most 20; a place past 1000 photos gives its newest 1000.
+  Future<List<PostModel>> getAllPostsByLocation(String locationId) async {
+    final posts = <PostModel>[];
+    String? cursor;
+    for (var page = 0; page < 20; page++) {
+      final feed = await getPostsByLocation(locationId: locationId, cursor: cursor, limit: 50);
+      posts.addAll(feed.posts);
+      cursor = feed.nextCursor;
+      if (!feed.hasMore || cursor == null) break;
+    }
+    return posts;
+  }
+
   /// Get post detail
   Future<PostModel> getPostDetail(String id) async {
     final response = await _dio.get('${ApiConstants.posts}/$id');
     return PostModel.fromJson(response.data);
+  }
+
+  /// The signed-in user's photos, last uploaded first.
+  Future<List<PostModel>> getMyPosts() async {
+    final response = await _dio.get(ApiConstants.myPosts);
+    final List data = response.data;
+    return data.map((json) => PostModel.fromJson(json)).toList();
   }
 
   /// Delete post

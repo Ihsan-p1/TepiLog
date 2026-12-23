@@ -33,9 +33,23 @@ void main() {
   testWidgets('http url renders Image.network', (tester) async {
     await pumpImage(tester, 'https://res.cloudinary.com/x/image/upload/a.jpg');
     expect(_imageWhere((p) => p is NetworkImage), findsOneWidget);
-    // The test HTTP client answers every request with 400; that is expected here.
+    // The test HTTP client answers every request with 400: the photo is missing.
     await tester.pump();
-    expect(tester.takeException(), isNotNull);
+    await tester.pump();
+    expect(find.byIcon(Icons.photo_outlined), findsOneWidget);
+  });
+
+  test('a thumbnail asks Cloudinary for a small square, never the stored photo', () {
+    final thumb = tepiThumb('https://res.cloudinary.com/x/image/upload/v1/tepilog/a.jpg');
+    expect(
+      (thumb as NetworkImage).url,
+      'https://res.cloudinary.com/x/image/upload/'
+      'c_fill,w_360,h_360,q_auto,f_auto/v1/tepilog/a.jpg',
+    );
+    // Demo and other photos are decoded small instead.
+    for (final url in ['asset:a.jpg', 'file:/a.jpg', 'https://img/upload/a.jpg']) {
+      expect(tepiThumb(url), isA<ResizeImage>(), reason: url);
+    }
   });
 
   testWidgets('shell shows the demo banner only in demo mode', (tester) async {

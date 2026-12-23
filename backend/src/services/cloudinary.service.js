@@ -6,8 +6,6 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-console.log('☁️ Cloudinary cloud_name:', process.env.CLOUDINARY_CLOUD_NAME);
-
 /**
  * Upload file buffer to Cloudinary
  * @param {Buffer} fileBuffer

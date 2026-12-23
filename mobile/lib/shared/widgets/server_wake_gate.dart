@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tepilog/shared/providers/server_status_provider.dart';
+import 'package:tepilog/shared/widgets/photo_backdrop.dart';
 
 /// Shows the app while the backend answers, and a wait screen while a
 /// sleeping backend wakes up. Demo mode skips the server entirely.
@@ -16,81 +17,95 @@ class ServerWakeGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     void enterDemo() => ref.read(authProvider.notifier).enterDemo();
 
-    return switch (ref.watch(serverStatusProvider)) {
-      ServerStatus.checking || ServerStatus.ready => child,
-      ServerStatus.waking => _GateScreen(
+    final screen = switch (ref.watch(serverStatusProvider)) {
+      ServerStatus.checking || ServerStatus.ready => null,
+      ServerStatus.waking => PhotoBackdrop(
+          asset: PhotoBackdrop.dawn,
           children: [
-            const CircularProgressIndicator(),
-            const SizedBox(height: 24),
-            const Text(
-              'Server sedang bangun, biasanya sekitar 1 menit',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            const _ElapsedSeconds(),
-            const SizedBox(height: 24),
-            ElevatedButton(
+            const _Title('Menyambungkan ke server'),
+            _Waiting(since: ref.read(serverStatusProvider.notifier).waitedBefore),
+            const SizedBox(height: 22),
+            FilledButton(
+              style: PhotoBackdrop.mainButton,
               onPressed: enterDemo,
-              child: const Text('Coba demo sambil menunggu'),
+              child: const Text('Coba tanpa akun dulu'),
             ),
           ],
         ),
-      ServerStatus.failed => _GateScreen(
+      ServerStatus.failed => PhotoBackdrop(
+          asset: PhotoBackdrop.dawn,
           children: [
-            const Icon(Icons.cloud_off, size: 48),
-            const SizedBox(height: 24),
-            const Text(
-              'Server tidak bisa dihubungi.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
+            const _Title('Server tidak bisa dihubungi'),
+            const Text('Periksa koneksi, lalu coba lagi.'),
+            const SizedBox(height: 22),
+            FilledButton(
+              style: PhotoBackdrop.mainButton,
               onPressed: ref.read(serverStatusProvider.notifier).check,
               child: const Text('Coba lagi'),
             ),
-            // Without a server the login screen is unreachable, so demo
-            // has to be offered here too.
-            TextButton(
+            const SizedBox(height: 10),
+            // Without a server the first screen is unreachable, so the way in
+            // without an account has to be here too.
+            OutlinedButton(
+              style: PhotoBackdrop.secondButton,
               onPressed: enterDemo,
-              child: const Text('Coba demo'),
+              child: const Text('Coba tanpa akun'),
             ),
           ],
         ),
     };
-  }
-}
 
-class _GateScreen extends StatelessWidget {
-  const _GateScreen({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
+    // A sign-in form may be half filled in when the wait screen comes up, so it
+    // stays under it. Screens with a session start again: they asked a server
+    // that did not answer.
+    final signedIn = ref.watch(
+      authProvider.select((s) => s.status == AuthStatus.authenticated),
+    );
+    final covered = screen != null;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (!covered || !signedIn)
+          ExcludeFocus(
+            excluding: covered,
+            child: Offstage(offstage: covered, child: child),
           ),
-        ),
-      ),
+        ?screen,
+      ],
     );
   }
 }
 
-class _ElapsedSeconds extends StatefulWidget {
-  const _ElapsedSeconds();
+class _Title extends StatelessWidget {
+  const _Title(this.text);
+
+  final String text;
 
   @override
-  State<_ElapsedSeconds> createState() => _ElapsedSecondsState();
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Semantics(
+          header: true,
+          // It takes the place of whatever was on screen.
+          liveRegion: true,
+          child: Text(text,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.white)),
+        ),
+      );
 }
 
-class _ElapsedSecondsState extends State<_ElapsedSeconds> {
+class _Waiting extends StatefulWidget {
+  const _Waiting({required this.since});
+
+  final Duration since;
+
+  @override
+  State<_Waiting> createState() => _WaitingState();
+}
+
+class _WaitingState extends State<_Waiting> {
   late final Timer _timer;
-  // The screen appears after the first 3 s of waiting.
-  int _seconds = kWakeScreenDelay.inSeconds;
+  late int _seconds = widget.since.inSeconds;
 
   @override
   void initState() {
@@ -106,5 +121,25 @@ class _ElapsedSecondsState extends State<_ElapsedSeconds> {
   }
 
   @override
-  Widget build(BuildContext context) => Text('$_seconds detik');
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            _seconds <= 60
+                ? 'Biasanya sekitar 1 menit. Sudah $_seconds detik.'
+                : 'Lebih lama dari biasanya. Sudah $_seconds detik.',
+          ),
+          const SizedBox(height: 18),
+          ExcludeSemantics(
+            child: LinearProgressIndicator(
+              // Time passed until the app gives up; the server usually answers
+              // before that.
+              value: (_seconds / kWakeTimeout.inSeconds).clamp(0, 1),
+              color: Colors.white,
+              backgroundColor: Colors.white.withValues(alpha: 0.28),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
+      );
 }

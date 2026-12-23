@@ -28,3 +28,12 @@ describe('authLimiter', () => {
     expect(r3.body.error).toMatch(/terlalu banyak percobaan/i);
   });
 });
+
+describe('health check', () => {
+  // The app asks it over and over while a sleeping server wakes up.
+  it('does not use up the request limit', async () => {
+    const res = await request(require('../src/app')).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.headers['ratelimit-limit']).toBeUndefined();
+  });
+});

@@ -7,7 +7,12 @@ class Location {
   final double latitude;
   final double longitude;
   final int postCount;
+  /// Photos uploaded in the last 7 days; only the trending list sends it.
+  final int recentPosts;
   final double? distance;
+  final String? coverUrl;
+  final DateTime? firstTakenAt;
+  final DateTime? lastTakenAt;
 
   Location({
     required this.id,
@@ -15,7 +20,11 @@ class Location {
     required this.latitude,
     required this.longitude,
     required this.postCount,
+    this.recentPosts = 0,
     this.distance,
+    this.coverUrl,
+    this.firstTakenAt,
+    this.lastTakenAt,
   });
 
   factory Location.fromJson(Map<String, dynamic> json) {
@@ -25,7 +34,11 @@ class Location {
       latitude: (json['latitude'] as num).toDouble(),
       longitude: (json['longitude'] as num).toDouble(),
       postCount: json['post_count'] ?? 0,
+      recentPosts: json['recent_posts'] ?? 0,
       distance: json['distance'] != null ? (json['distance'] as num).toDouble() : null,
+      coverUrl: json['cover_url'],
+      firstTakenAt: DateTime.tryParse(json['first_taken_at'] ?? ''),
+      lastTakenAt: DateTime.tryParse(json['last_taken_at'] ?? ''),
     );
   }
 }
@@ -58,6 +71,7 @@ class LocationRepository {
     return Location.fromJson(response.data);
   }
 
+  /// Places with photos within 50 km: most new photos first, then most photos.
   Future<List<Location>> getTrendingLocations({
     required double lat,
     required double lng,
@@ -70,6 +84,13 @@ class LocationRepository {
       },
     );
 
+    final List data = response.data;
+    return data.map((json) => Location.fromJson(json)).toList();
+  }
+
+  /// The user's saved places, last saved first.
+  Future<List<Location>> getSavedLocations() async {
+    final response = await _dio.get(ApiConstants.saved);
     final List data = response.data;
     return data.map((json) => Location.fromJson(json)).toList();
   }

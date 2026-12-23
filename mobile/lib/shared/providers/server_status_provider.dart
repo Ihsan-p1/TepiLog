@@ -32,6 +32,9 @@ class ServerStatusNotifier extends Notifier<ServerStatus> {
   // Each check gets a number; a reply from an older check is ignored.
   int _run = 0;
 
+  /// How long the user had been waiting when the wake screen appeared.
+  Duration waitedBefore = Duration.zero;
+
   @override
   ServerStatus build() {
     _run++;
@@ -46,6 +49,7 @@ class ServerStatusNotifier extends Notifier<ServerStatus> {
     final run = ++_run;
     bool current() => ref.mounted && run == _run;
 
+    waitedBefore = state == ServerStatus.failed ? Duration.zero : kWakeScreenDelay;
     // A retry stays on the gate: 'checking' shows the app, which would
     // flash on screen and fire requests at a server known to be down.
     state = state == ServerStatus.failed ? ServerStatus.waking : ServerStatus.checking;

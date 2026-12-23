@@ -2,10 +2,19 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/db');
-const { validateEmail, validatePassword } = require('../utils/validators');
+const {
+  normalizeEmail,
+  validateEmail,
+  validatePassword,
+  validateUsername,
+} = require('../utils/validators');
 
 const hashToken = (token) =>
   crypto.createHash('sha256').update(token).digest('hex');
+
+// Hash dari kata sandi acak yang tidak disimpan, dengan cost yang sama seperti
+// saat register.
+const NO_USER_HASH = bcrypt.hashSync(crypto.randomUUID(), 12);
 
 const userPublicFields = {
   id: true,
@@ -20,7 +29,7 @@ const userPublicFields = {
  * agar bisa dicabut/dirotasi. Refresh token membawa `jti` yang menjadi
  * primary key baris di tabel refresh_tokens.
  */
-const issueTokens = async (user) => {
+const issueTokens = async (user, db = prisma) => {
   const accessToken = jwt.sign(
     { id: user.id, email: user.email },
     process.env.JWT_SECRET,
@@ -35,7 +44,7 @@ const issueTokens = async (user) => {
   );
 
   const { exp } = jwt.decode(refreshToken);
-  await prisma.refreshToken.create({
+  await db.refreshToken.create({
     data: {
       id: jti,
       user_id: user.id,
@@ -50,15 +59,23 @@ const issueTokens = async (user) => {
 // POST /api/auth/register
 const register = async (req, res, next) => {
   try {
-    const { email, password, username } = req.body;
+    const { password } = req.body;
+    const email = normalizeEmail(req.body.email);
+    const username =
+      typeof req.body.username === 'string' ? req.body.username.trim() : req.body.username;
 
     if (!email || !password || !username) {
-      return res.status(400).json({ error: 'Email, password, dan username wajib diisi' });
+      return res.status(400).json({ error: 'Email, kata sandi, dan nama pengguna wajib diisi' });
     }
 
     const emailError = validateEmail(email);
     if (emailError) {
       return res.status(400).json({ error: emailError });
+    }
+
+    const usernameError = validateUsername(username);
+    if (usernameError) {
+      return res.status(400).json({ error: usernameError });
     }
 
     const passwordError = validatePassword(password);
@@ -84,20 +101,19 @@ const register = async (req, res, next) => {
 // POST /api/auth/login
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { password } = req.body;
+    const email = normalizeEmail(req.body.email);
 
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email dan password wajib diisi' });
+    if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
+      return res.status(400).json({ error: 'Email dan kata sandi wajib diisi' });
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
     // Bandingkan hash walau user tidak ada untuk mencegah timing/user enumeration.
-    const isMatch = user && user.password
-      ? await bcrypt.compare(password, user.password)
-      : false;
+    const isMatch = await bcrypt.compare(password, user?.password || NO_USER_HASH);
 
     if (!user || !isMatch) {
-      return res.status(401).json({ error: 'Email atau password salah' });
+      return res.status(401).json({ error: 'Email atau kata sandi salah' });
     }
 
     const tokens = await issueTokens(user);
@@ -156,15 +172,6 @@ const refresh = async (req, res, next) => {
       return res.status(401).json({ error: 'Refresh token tidak valid' });
     }
 
-    // Reuse dari token yang sudah dicabut → indikasi pencurian. Cabut semua.
-    if (stored.revoked_at) {
-      await prisma.refreshToken.updateMany({
-        where: { user_id: stored.user_id, revoked_at: null },
-        data: { revoked_at: new Date() },
-      });
-      return res.status(401).json({ error: 'Refresh token sudah tidak berlaku' });
-    }
-
     const user = await prisma.user.findUnique({
       where: { id: stored.user_id },
       select: userPublicFields,
@@ -173,13 +180,27 @@ const refresh = async (req, res, next) => {
       return res.status(401).json({ error: 'User tidak ditemukan' });
     }
 
-    // Rotasi: cabut token lama lalu terbitkan pasangan token baru.
-    await prisma.refreshToken.update({
-      where: { id: stored.id },
-      data: { revoked_at: new Date() },
+    // Rotasi: cabut token lama lalu terbitkan pasangan baru dalam satu
+    // transaksi. Dua permintaan bersamaan dengan token yang sama: yang kedua
+    // menunggu kunci baris, lalu mendapat count 0.
+    const tokens = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.refreshToken.updateMany({
+        where: { id: stored.id, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+      return claimed.count === 1 ? issueTokens(user, tx) : null;
     });
 
-    const tokens = await issueTokens(user);
+    // Reuse dari token yang sudah dicabut → indikasi pencurian. Cabut semua.
+    if (!tokens) {
+      console.warn(JSON.stringify({ event: 'refresh_token_reuse', user_id: stored.user_id, jti: stored.id }));
+      await prisma.refreshToken.updateMany({
+        where: { user_id: stored.user_id, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+      return res.status(401).json({ error: 'Refresh token sudah tidak berlaku' });
+    }
+
     res.json(tokens);
   } catch (error) {
     next(error);
@@ -187,7 +208,9 @@ const refresh = async (req, res, next) => {
 };
 
 /**
- * POST /api/auth/logout  (butuh access token)
+ * POST /api/auth/logout
+ * Refresh token yang sah sudah membuktikan sesinya, jadi access token yang
+ * kedaluwarsa tidak menghalangi keluar.
  * Mencabut refresh token tertentu. Kirim { all: true } untuk mencabut
  * seluruh sesi user (logout dari semua perangkat).
  */
@@ -217,8 +240,7 @@ const logout = async (req, res, next) => {
 
     if (decoded.jti) {
       await prisma.refreshToken.updateMany({
-        // Hanya boleh mencabut token milik sendiri.
-        where: { id: decoded.jti, user_id: req.user.id, revoked_at: null },
+        where: { id: decoded.jti, token_hash: hashToken(refreshToken), revoked_at: null },
         data: { revoked_at: new Date() },
       });
     }

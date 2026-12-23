@@ -58,8 +58,64 @@ class DemoStore {
 
   // ---- Locations ----
 
-  List<Map<String, dynamic>> locations() =>
-      _read('locations').map(_withPostCount).toList();
+  /// Same extra fields as the backend's nearby query: newest photo as cover,
+  /// and the taken_at span of the place's photos.
+  List<Map<String, dynamic>> locations() => _read('locations').map((loc) {
+        final posts = _read('posts').where((p) => p['location_id'] == loc['id']).toList()
+          ..sort(_byTakenAtDesc);
+        final dates = posts.map((p) => p['taken_at']).nonNulls;
+        return {
+          ..._withPostCount(loc),
+          'cover_url': posts.firstOrNull?['media_url'],
+          'first_taken_at': dates.lastOrNull,
+          'last_taken_at': dates.firstOrNull,
+        };
+      }).toList();
+
+  /// Like the backend's nearby query: places within [radius] metres, at most
+  /// 50 km, nearest first.
+  List<Map<String, dynamic>> nearby(double lat, double lng, double radius) {
+    final list = [
+      for (final loc in locations())
+        {
+          ...loc,
+          'distance': distanceMeters(lat, lng, (loc['latitude'] as num).toDouble(),
+              (loc['longitude'] as num).toDouble()),
+        },
+    ]..removeWhere((l) => (l['distance'] as double) > (radius > 50000 ? 50000 : radius));
+    list.sort((a, b) => (a['distance'] as double).compareTo(b['distance'] as double));
+    return list.take(50).toList();
+  }
+
+  /// Like the backend's trending query: places with photos within 50 km,
+  /// most photos uploaded in the last 7 days first, then most photos, at most 20.
+  List<Map<String, dynamic>> trending(double lat, double lng) {
+    final since = DateTime.now().subtract(const Duration(days: 7));
+    final posts = _read('posts');
+    final list = [
+      for (final loc in locations())
+        if (loc['cover_url'] != null)
+          {
+            ...loc,
+            'distance': distanceMeters(lat, lng, (loc['latitude'] as num).toDouble(),
+                (loc['longitude'] as num).toDouble()),
+            'recent_posts': posts
+                .where((p) =>
+                    p['location_id'] == loc['id'] &&
+                    DateTime.parse(p['uploaded_at'] as String).isAfter(since))
+                .length,
+          },
+    ]..removeWhere((l) => (l['distance'] as double) > 50000);
+    list.sort((a, b) {
+        for (final key in ['recent_posts', 'post_count']) {
+          final order = (b[key] as int).compareTo(a[key] as int);
+          if (order != 0) return order;
+        }
+        final nearer = (a['distance'] as double).compareTo(b['distance'] as double);
+        return nearer != 0 ? nearer : (a['id'] as String).compareTo(b['id'] as String);
+      });
+    return list.take(20).toList();
+  }
 
   Map<String, dynamic>? location(String id) {
     final loc = _find('locations', id);
@@ -118,7 +174,7 @@ class DemoStore {
     required double latitude,
     required double longitude,
     String? caption,
-    required DateTime takenAt,
+    DateTime? takenAt,
     String? locationName,
   }) async {
     final locationId = await _findOrCreateLocation(latitude, longitude, locationName);
@@ -136,7 +192,7 @@ class DemoStore {
       'media_url': 'file:${file.path}',
       'media_type': 'photo',
       'caption': (caption == null || caption.isEmpty) ? null : caption,
-      'taken_at': takenAt.toUtc().toIso8601String(),
+      'taken_at': takenAt?.toUtc().toIso8601String(),
       'uploaded_at': DateTime.now().toUtc().toIso8601String(),
     };
     await _write('posts', [..._read('posts'), row]);
@@ -210,10 +266,11 @@ class DemoStore {
   List<Map<String, dynamic>> saved() {
     final list = _read('saved')
       ..sort((a, b) => (b['saved_at'] as String).compareTo(a['saved_at'] as String));
+    final places = locations();
     return [
       for (final s in list)
-        if (_find('locations', s['location_id'] as String) case final loc?)
-          {..._withPostCount(loc), 'saved_at': s['saved_at']},
+        for (final loc in places)
+          if (loc['id'] == s['location_id']) {...loc, 'saved_at': s['saved_at']},
     ];
   }
 
@@ -296,8 +353,13 @@ class DemoStore {
     return {'id': l['id'], 'name': l['name'], 'latitude': l['latitude'], 'longitude': l['longitude']};
   }
 
-  static int _byTakenAtDesc(Map<String, dynamic> a, Map<String, dynamic> b) =>
-      DateTime.parse(b['taken_at'] as String).compareTo(DateTime.parse(a['taken_at'] as String));
+  /// Same order as the backend's feed: newest first, undated last, ties by id.
+  static int _byTakenAtDesc(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final (ta, tb) = (a['taken_at'] as String?, b['taken_at'] as String?);
+    if ((ta == null) != (tb == null)) return ta == null ? 1 : -1;
+    final byTime = ta == null ? 0 : DateTime.parse(tb!).compareTo(DateTime.parse(ta));
+    return byTime != 0 ? byTime : (b['id'] as String).compareTo(a['id'] as String);
+  }
 
   Map<String, dynamic>? _find(String key, String id) {
     for (final row in _read(key)) {

@@ -1,20 +1,19 @@
 const prisma = require('../config/db');
+const { placeColumns, placeJoins } = require('../services/geo.service');
 
 // GET /api/saved — user's saved locations
 const getSavedLocations = async (req, res, next) => {
   try {
-    const saved = await prisma.savedLocation.findMany({
-      where: { user_id: req.user.id },
-      orderBy: { saved_at: 'desc' },
-      include: {
-        location: true,
-      },
-    });
+    const saved = await prisma.$queryRaw`
+      SELECT ${placeColumns}, s.saved_at
+      FROM saved_locations s
+      JOIN locations l ON l.id = s.location_id
+      ${placeJoins}
+      WHERE s.user_id = ${req.user.id}::uuid
+      ORDER BY s.saved_at DESC, l.id;
+    `;
 
-    res.json(saved.map(s => ({
-      ...s.location,
-      saved_at: s.saved_at,
-    })));
+    res.json(saved);
   } catch (error) {
     next(error);
   }

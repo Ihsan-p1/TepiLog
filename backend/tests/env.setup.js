@@ -19,5 +19,9 @@ process.env.GENERAL_RATE_LIMIT_MAX = '100000';
 // data pada database development. Tes yang menyentuh DB akan menolak jalan
 // bila TEST_DATABASE_URL tidak diset (lihat guard di auth.test.js).
 if (process.env.TEST_DATABASE_URL) {
-  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+  // The session runs in a zone other than UTC, so a query that mixes the two
+  // fails here as well as on a server in Indonesia.
+  const url = new URL(process.env.TEST_DATABASE_URL);
+  url.searchParams.set('options', '-c TimeZone=Asia/Jakarta');
+  process.env.DATABASE_URL = url.toString();
 }

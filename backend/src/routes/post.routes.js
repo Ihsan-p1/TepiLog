@@ -16,7 +16,7 @@ const upload = multer({
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Hanya file gambar yang diizinkan'), false);
+      cb(Object.assign(new Error('Hanya file gambar yang diizinkan'), { status: 400 }), false);
     }
   },
 });

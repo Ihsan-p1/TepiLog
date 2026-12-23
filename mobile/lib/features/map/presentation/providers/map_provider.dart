@@ -45,15 +45,19 @@ class MapNotifier extends Notifier<MapState> {
   LocationRepository get _locationRepo => LocationRepository(ref.read(dioProvider));
 
   Future<void> loadNearbyLocations() async {
+    // Kept: after an invalidate `ref` gives the new one, which is mounted.
+    final mine = ref;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final locations = await _locationRepo.getNearbyLocations(
         lat: state.cameraPosition.latitude,
         lng: state.cameraPosition.longitude,
       );
+      if (!mine.mounted) return; // Signed out meanwhile.
 
       state = state.copyWith(locations: locations, isLoading: false);
     } catch (e) {
+      if (!mine.mounted) return;
       state = state.copyWith(isLoading: false, error: 'Gagal memuat peta');
     }
   }

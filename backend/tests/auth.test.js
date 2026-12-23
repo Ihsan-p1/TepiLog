@@ -1,4 +1,5 @@
 const request = require('supertest');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const app = require('../src/app');
 const prisma = require('../src/config/db');
@@ -70,10 +71,37 @@ describeDb('Auth API (integration)', () => {
       expect(res.body.user.password).toBeUndefined();
     });
 
+    it.each([
+      [{ username: 'ab' }, /nama pengguna 3 sampai 50 karakter/i],
+      [{ username: 'x'.repeat(51) }, /nama pengguna 3 sampai 50 karakter/i],
+      [{ username: 'a\0bcd' }, /nama pengguna/i],
+      [{ username: { a: 1 } }, /nama pengguna/i],
+      [{ email: `${'x'.repeat(250)}@test.local` }, /email/i],
+      [{ password: `a1${'x'.repeat(71)}` }, /maksimal 72/i],
+    ])('refuses fields the database or bcrypt cannot hold %#', async (field, message) => {
+      const { res } = await registerUser(field);
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(message);
+    });
+
+    it('treats an email as the same in any letter case', async () => {
+      const { res, body } = await registerUser({ email: ' Budi@Test.Local ' });
+      expect(res.body.user.email).toBe('budi@test.local');
+
+      const twice = await registerUser({ email: 'BUDI@test.local' });
+      expect(twice.res.status).toBe(409);
+
+      const login = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'BUDI@test.local', password: body.password });
+      expect(login.status).toBe(200);
+    });
+
     it('menolak email duplikat dengan 409', async () => {
       const { body } = await registerUser();
       const res = await request(app).post('/api/auth/register').send(body);
       expect(res.status).toBe(409);
+      expect(res.body.error).toBe('Email sudah digunakan');
     });
   });
 
@@ -91,7 +119,25 @@ describeDb('Auth API (integration)', () => {
         .post('/api/auth/login')
         .send({ email: 'nobody@test.local', password: 'rahasia12' });
       expect(res.status).toBe(401);
-      expect(res.body.error).toMatch(/email atau password salah/i);
+      expect(res.body.error).toMatch(/email atau kata sandi salah/i);
+    });
+
+    it.each([[{ a: 1 }, 'x'], ['a@b.c', { a: 1 }], ['a@b.c', 5]])(
+      'answers 400 for credentials that are no text %#',
+      async (email, password) => {
+        const res = await request(app).post('/api/auth/login').send({ email, password });
+        expect(res.status).toBe(400);
+      }
+    );
+
+    it('menghabiskan waktu bcrypt juga untuk email yang tidak dikenal', async () => {
+      const compare = jest.spyOn(bcrypt, 'compare');
+      await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'nobody@test.local', password: 'rahasia12' });
+      expect(compare).toHaveBeenCalledTimes(1);
+      expect(bcrypt.getRounds(compare.mock.calls[0][1])).toBe(12);
+      compare.mockRestore();
     });
 
     it('berhasil login dengan kredensial benar', async () => {
@@ -148,7 +194,42 @@ describeDb('Auth API (integration)', () => {
     });
   });
 
+  it('dua refresh bersamaan dengan token yang sama dianggap reuse', async () => {
+    const { res: reg } = await registerUser();
+    const send = () =>
+      request(app).post('/api/auth/refresh').send({ refreshToken: reg.body.refreshToken });
+
+    const replies = await Promise.all([send(), send()]);
+
+    expect(replies.map((r) => r.status).sort()).toEqual([200, 401]);
+    const winner = replies.find((r) => r.status === 200);
+    const next = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken: winner.body.refreshToken });
+    expect(next.status).toBe(401);
+  });
+
   describe('POST /logout', () => {
+    it('cukup dengan refresh token, dan hanya mengakhiri sesi itu', async () => {
+      const { res: reg, body } = await registerUser();
+      const other = await request(app)
+        .post('/api/auth/login')
+        .send({ email: body.email, password: body.password });
+
+      const out = await request(app)
+        .post('/api/auth/logout')
+        .send({ refreshToken: reg.body.refreshToken });
+      expect(out.status).toBe(200);
+
+      const again = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: other.body.refreshToken });
+      expect(again.status).toBe(200);
+      const rows = await prisma.refreshToken.findMany({ where: { user_id: reg.body.user.id } });
+      const ended = rows.find((r) => r.id === jwt.decode(reg.body.refreshToken).jti);
+      expect(ended.revoked_at).not.toBeNull();
+    });
+
     it('mencabut satu token; refresh setelahnya gagal 401', async () => {
       const { res: reg } = await registerUser();
       const { accessToken, refreshToken } = reg.body;

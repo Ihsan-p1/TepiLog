@@ -4,12 +4,14 @@ import 'package:tepilog/shared/providers/dio_provider.dart';
 import 'package:tepilog/features/auth/domain/user.dart';
 import 'package:tepilog/features/auth/domain/auth_response.dart';
 
+typedef SignedIn = ({User user, AuthResponse tokens});
+
 class AuthRepository {
   final Dio _dio;
 
   AuthRepository(this._dio);
 
-  Future<({User user, AuthResponse tokens})> register({
+  Future<SignedIn> register({
     required String email,
     required String password,
     required String username,
@@ -34,7 +36,7 @@ class AuthRepository {
     );
   }
 
-  Future<({User user, AuthResponse tokens})> login({
+  Future<SignedIn> login({
     required String email,
     required String password,
   }) async {

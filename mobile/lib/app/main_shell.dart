@@ -3,8 +3,10 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tepilog/features/demo/presentation/demo_mode_provider.dart';
+import 'package:tepilog/features/post/data/lost_photo.dart';
+import 'package:tepilog/features/post/presentation/providers/upload_provider.dart';
 
-class MainShell extends ConsumerWidget {
+class MainShell extends ConsumerStatefulWidget {
   final int currentIndex;
   final Widget child;
   final void Function(int) onTabChanged;
@@ -16,6 +18,13 @@ class MainShell extends ConsumerWidget {
     required this.onTabChanged,
   });
 
+  @override
+  ConsumerState<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends ConsumerState<MainShell> {
+  late final AppLifecycleListener _app;
+
   static const _tabs = [
     (Icons.map_outlined, Icons.map_rounded, 'Peta'),
     (Icons.show_chart_rounded, Icons.show_chart_rounded, 'Ramai'),
@@ -24,7 +33,37 @@ class MainShell extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    _bringBackLostPhoto();
+    // Android may start the app again behind the gallery, before the user has
+    // picked. The plugin then has the photo a moment after the app is in front.
+    _app = AppLifecycleListener(
+      onResume: () async {
+        await _bringBackLostPhoto();
+        await Future<void>.delayed(const Duration(seconds: 2));
+        await _bringBackLostPhoto();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _app.dispose();
+    super.dispose();
+  }
+
+  /// Goes on with the upload that Android interrupted.
+  Future<void> _bringBackLostPhoto() async {
+    if (!mounted) return;
+    final photo = await ref.read(lostPhotoProvider)();
+    if (photo == null || !mounted) return;
+    ref.read(uploadProvider.notifier).setImage(photo);
+    widget.onTabChanged(2);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final demo = ref.watch(demoModeProvider);
     final scheme = Theme.of(context).colorScheme;
 
@@ -32,7 +71,7 @@ class MainShell extends ConsumerWidget {
     // underneath, and adds the bar's height to the body's bottom padding.
     return Scaffold(
       extendBody: true,
-      body: child,
+      body: widget.child,
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 12),
@@ -62,11 +101,11 @@ class MainShell extends ConsumerWidget {
                   children: [
                     for (final (i, (icon, activeIcon, label)) in _tabs.indexed)
                       _Tab(
-                        icon: i == currentIndex ? activeIcon : icon,
+                        icon: i == widget.currentIndex ? activeIcon : icon,
                         label: label,
-                        selected: i == currentIndex,
+                        selected: i == widget.currentIndex,
                         scheme: scheme,
-                        onTap: () => onTabChanged(i),
+                        onTap: () => widget.onTabChanged(i),
                       ),
                   ],
                 ),

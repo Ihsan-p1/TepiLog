@@ -45,16 +45,17 @@ class DemoInterceptor extends Interceptor {
     final q = o.queryParameters;
 
     switch ((o.method.toUpperCase(), seg)) {
-      case ('GET', ['locations']):
-        return _ok(store.locations());
-      case ('GET', ['locations', 'trending']):
+      case ('GET', ['locations']) || ('GET', ['locations', 'trending']):
         final lat = double.tryParse('${q['lat']}');
         final lng = double.tryParse('${q['lng']}');
         // Like the server: NaN fails both comparisons.
         if (!((lat?.abs() ?? 91) <= 90 && (lng?.abs() ?? 181) <= 180)) {
           return _error(400, 'Latitude dan Longitude wajib diisi');
         }
-        return _ok(store.trending(lat!, lng!));
+        if (seg.length == 2) return _ok(store.trending(lat!, lng!));
+        final radius = double.tryParse('${q['radius'] ?? 5000}');
+        if (radius == null || !(radius > 0)) return _error(400, 'Radius tidak valid');
+        return _ok(store.nearby(lat!, lng!, radius));
       case ('GET', ['locations', 'search']):
         return _ok(store.searchLocations('${q['q'] ?? ''}'));
       case ('GET', ['locations', final id]):
@@ -70,7 +71,7 @@ class DemoInterceptor extends Interceptor {
             cursor: q['cursor'] as String?, limit: limit);
         return _ok({'data': page.data, 'nextCursor': page.nextCursor, 'hasMore': page.hasMore});
       case ('POST', ['posts']):
-        return _createPost(o.data);
+        return _createPost(o.data, o.cancelToken);
       case ('GET', ['posts', final id]):
         return _orNotFound(store.post(id), 'Post tidak ditemukan');
       case ('DELETE', ['posts', final id]):
@@ -103,7 +104,7 @@ class DemoInterceptor extends Interceptor {
     return _error(404, 'Tidak tersedia di mode demo');
   }
 
-  Future<_Reply> _createPost(Object? data) async {
+  Future<_Reply> _createPost(Object? data, CancelToken? cancel) async {
     if (data is! FormData) return _error(400, 'File foto wajib diupload');
     final photo = data.files.where((f) => f.key == 'photo').firstOrNull?.value;
     if (photo == null) return _error(400, 'File foto wajib diupload');
@@ -119,6 +120,7 @@ class DemoInterceptor extends Interceptor {
     await for (final chunk in photo.finalize()) {
       bytes.addAll(chunk);
     }
+    if (cancel?.cancelError case final cancelled?) throw cancelled;
     final post = await store.createPost(
       bytes: bytes,
       filename: photo.filename ?? 'photo.jpg',

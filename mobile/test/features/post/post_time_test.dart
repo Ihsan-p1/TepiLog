@@ -39,7 +39,7 @@ void main() {
     final takenAt = DateTime(2025, 5, 28, 5, 43, 36);
     await expectLater(
       PostRepository(dio).createPost(
-          photo: photo, latitude: -7.1867, longitude: 109.9228, takenAt: takenAt),
+          id: 'x', photo: photo.readAsBytesSync(), latitude: -7.1867, longitude: 109.9228, takenAt: takenAt),
       throwsA(isA<DioException>()),
     );
 
@@ -63,7 +63,7 @@ void main() {
       }));
 
     await expectLater(
-      PostRepository(dio).createPost(photo: photo, latitude: -7.1867, longitude: 109.9228),
+      PostRepository(dio).createPost(id: 'x', photo: photo.readAsBytesSync(), latitude: -7.1867, longitude: 109.9228),
       throwsA(isA<DioException>()),
     );
 

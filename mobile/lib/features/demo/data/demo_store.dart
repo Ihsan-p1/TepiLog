@@ -72,6 +72,21 @@ class DemoStore {
         };
       }).toList();
 
+  /// Like the backend's nearby query: places within [radius] metres, at most
+  /// 50 km, nearest first.
+  List<Map<String, dynamic>> nearby(double lat, double lng, double radius) {
+    final list = [
+      for (final loc in locations())
+        {
+          ...loc,
+          'distance': distanceMeters(lat, lng, (loc['latitude'] as num).toDouble(),
+              (loc['longitude'] as num).toDouble()),
+        },
+    ]..removeWhere((l) => (l['distance'] as double) > (radius > 50000 ? 50000 : radius));
+    list.sort((a, b) => (a['distance'] as double).compareTo(b['distance'] as double));
+    return list.take(50).toList();
+  }
+
   /// Like the backend's trending query: places with photos within 50 km,
   /// most photos uploaded in the last 7 days first, then most photos, at most 20.
   List<Map<String, dynamic>> trending(double lat, double lng) {

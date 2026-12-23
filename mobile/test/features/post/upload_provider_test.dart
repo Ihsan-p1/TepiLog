@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tepilog/features/post/data/photo_cleaner.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
 import 'package:tepilog/features/post/presentation/providers/upload_provider.dart';
 import 'package:tepilog/features/auth/domain/user.dart';
@@ -54,20 +56,32 @@ void main() {
   late ProviderContainer container;
   late List<Map<String, String>> uploads;
 
+  /// The cleaner needs a phone; this one returns the name of the photo.
+  late Future<Uint8List> Function(File) clean;
+  late Object Function(RequestOptions) refusal;
+
   setUp(() {
+    clean = (photo) async => utf8.encode(photo.path.split(RegExp(r'[/\\]')).last);
+    refusal = (o) => DioException(requestOptions: o);
     dir = Directory.systemTemp.createTempSync('tepilog_provider_');
     undated = File('${dir.path}/a.jpg')..writeAsBytesSync([1, 2, 3]);
     uploads = [];
     final dio = Dio()
-      ..interceptors.add(InterceptorsWrapper(onRequest: (o, h) {
+      ..interceptors.add(InterceptorsWrapper(onRequest: (o, h) async {
         final form = o.data as FormData;
+        final photo = form.files.single.value;
         uploads.add({
           for (final f in form.fields) f.key: f.value,
-          'photo': form.files.single.value.filename!,
+          'photo': utf8.decode([await for (final chunk in photo.finalize()) ...chunk]),
+          'type': '${photo.contentType}',
+          'filename': photo.filename!,
         });
-        h.reject(DioException(requestOptions: o));
+        h.reject(refusal(o) as DioException);
       }));
-    container = ProviderContainer(overrides: [dioProvider.overrideWithValue(dio)]);
+    container = ProviderContainer(overrides: [
+      dioProvider.overrideWithValue(dio),
+      photoCleanerProvider.overrideWithValue((photo) => clean(photo)),
+    ]);
   });
 
   tearDown(() {
@@ -118,6 +132,134 @@ void main() {
     expect(uploads.single['taken_at'], isNotNull);
   });
 
+  test('a failed upload keeps the photo and says what happened', () async {
+    final notifier = container.read(uploadProvider.notifier)..setImage(undated);
+    expect(await notifier.upload(latitude: 0, longitude: 0), isNull);
+
+    final state = container.read(uploadProvider);
+    expect(state.status, UploadStatus.error);
+    expect(state.selectedImage, undated);
+    expect(state.error, contains('terputus'));
+  });
+
+  test('a photo the phone clears from its cache after the pick is still sent', () async {
+    final copy = dated.copySync('${dir.path}/picked.jpg');
+    clean = (photo) => photo.readAsBytes().then((_) => utf8.encode('clean'));
+    final notifier = container.read(uploadProvider.notifier)..setImage(copy);
+    await pumpEventQueue();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    copy.deleteSync();
+    await notifier.upload(latitude: 0, longitude: 0);
+
+    expect(uploads.single['photo'], 'clean');
+    expect(uploads.single['taken_at'], isNotNull);
+  });
+
+  test('only the cleaned photo leaves the phone, under a neutral name', () async {
+    clean = (photo) async => utf8.encode('clean');
+    final notifier = container.read(uploadProvider.notifier)..setImage(dated);
+    await notifier.upload(latitude: 0, longitude: 0);
+
+    expect(uploads.single, containsPair('photo', 'clean'));
+    expect(uploads.single, containsPair('type', 'image/jpeg'));
+    expect(uploads.single, containsPair('filename', 'foto.jpg'));
+  });
+
+  test('a photo that cannot be cleaned is not sent', () async {
+    clean = (_) async => throw UnreadablePhoto();
+    final notifier = container.read(uploadProvider.notifier)..setImage(dated);
+    await notifier.upload(latitude: 0, longitude: 0);
+
+    expect(uploads, isEmpty);
+    expect(container.read(uploadProvider).error, contains('tidak bisa dibaca'));
+  });
+
+  test('a retry keeps the id, another photo gets its own', () async {
+    final notifier = container.read(uploadProvider.notifier)..setImage(undated);
+    await notifier.upload(latitude: 0, longitude: 0);
+    await notifier.upload(latitude: 0, longitude: 0);
+    notifier.setImage(dated);
+    await notifier.upload(latitude: 0, longitude: 0);
+
+    final ids = [for (final u in uploads) u['id']!];
+    expect(ids[0], ids[1]);
+    expect(ids[2], isNot(ids[0]));
+    expect(
+      ids[0],
+      matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')),
+    );
+  });
+
+  for (final (status, data, message) in [
+    (400, {'error': 'Tanggal foto tidak valid'}, 'Tanggal foto tidak valid.'),
+    (429, {'error': 'Terlalu banyak request'}, 'Terlalu banyak request.'),
+    (413, '<html>', 'Foto ini terlalu besar. Coba pilih foto lain.'),
+    (500, {'error': 'x'}, 'Server sedang bermasalah. Foto dan isiannya masih ada di sini.'),
+  ]) {
+    test('says what a $status means', () async {
+      refusal = (o) => DioException.badResponse(
+            statusCode: status,
+            requestOptions: o,
+            response: Response(requestOptions: o, statusCode: status, data: data),
+          );
+      final notifier = container.read(uploadProvider.notifier)..setImage(undated);
+      await notifier.upload(latitude: 0, longitude: 0);
+      expect(container.read(uploadProvider).error, message);
+    });
+  }
+
+  test('a cancelled upload is dropped without an error', () async {
+    final notifier = container.read(uploadProvider.notifier);
+    final slow = _SlowFile(dated);
+    notifier.setImage(slow);
+    final upload = notifier.upload(latitude: 0, longitude: 0);
+    notifier.reset();
+    slow.release();
+
+    expect(await upload, isNull);
+    expect(uploads, isEmpty);
+    expect(container.read(uploadProvider).status, UploadStatus.idle);
+  });
+
+  test('signing out stops an upload and keeps its photo from the next user', () async {
+    CancelToken? token;
+    final reached = Completer<void>();
+    final dio = Dio()
+      ..interceptors.add(InterceptorsWrapper(onRequest: (o, h) {
+        token = o.cancelToken;
+        reached.complete(); // Never answers.
+      }));
+    final c = ProviderContainer.test(overrides: [
+      dioProvider.overrideWithValue(dio),
+      demoModeProvider.overrideWith(_NoDemo.new),
+      photoCleanerProvider.overrideWithValue(clean),
+    ]);
+    c.listen(uploadProvider, (_, _) {});
+    final notifier = c.read(uploadProvider.notifier)..setImage(undated);
+    final upload = notifier.upload(latitude: 0, longitude: 0);
+    await reached.future;
+
+    c.invalidate(uploadProvider);
+    expect(c.read(uploadProvider).status, UploadStatus.idle);
+    expect(token!.isCancelled, isTrue);
+    expect(await upload, isNull);
+    expect(c.read(uploadProvider).status, UploadStatus.idle);
+    expect(c.read(uploadProvider).error, isNull);
+  });
+
+  test('signing out during the EXIF read sends nothing', () async {
+    final slow = _SlowFile(dated);
+    final notifier = container.read(uploadProvider.notifier)..setImage(slow);
+    final upload = notifier.upload(latitude: 0, longitude: 0);
+    container.invalidate(uploadProvider);
+    container.read(uploadProvider);
+    slow.release();
+
+    expect(await upload, isNull);
+    expect(uploads, isEmpty);
+    expect(container.read(uploadProvider).exifDate, isNull);
+  });
+
   test('a successful upload reloads Peta, Ramai and Saya', () async {
     final asked = <String>[];
     final dio = Dio()
@@ -142,6 +284,7 @@ void main() {
       dioProvider.overrideWithValue(dio),
       demoModeProvider.overrideWith(_NoDemo.new),
       authProvider.overrideWith(_SignedIn.new),
+      photoCleanerProvider.overrideWithValue(clean),
     ]);
     c.listen(trendingProvider, (_, _) {});
     c.listen(myPageProvider, (_, _) {});
@@ -150,7 +293,10 @@ void main() {
     asked.clear();
 
     c.read(uploadProvider.notifier).setImage(undated);
-    await c.read(uploadProvider.notifier).upload(latitude: 0, longitude: 0);
+    final post = await c.read(uploadProvider.notifier).upload(latitude: 0, longitude: 0);
+    expect(post!.id, 'p');
+    // The next visit starts without this photo.
+    expect(c.read(uploadProvider).selectedImage, isNull);
     await c.read(trendingProvider.future);
     await c.read(myPageProvider.future);
 

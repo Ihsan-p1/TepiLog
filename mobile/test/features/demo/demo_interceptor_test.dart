@@ -98,7 +98,7 @@ void main() {
 
   test('LocationRepository.getNearbyLocations parses demo locations', () async {
     final locations =
-        await LocationRepository(dio).getNearbyLocations(lat: 0, lng: 0);
+        await LocationRepository(dio).getNearbyLocations(lat: -7.1867, lng: 109.9228);
     expect(locations, hasLength(1));
     expect(locations.single.postCount, 3);
   });
@@ -106,7 +106,7 @@ void main() {
   test('a photo with no EXIF date is stored undated and listed last', () async {
     final repo = PostRepository(dio);
     final post = await repo.createPost(
-      photo: tempPhoto(),
+      id: 'x', photo: tempPhoto().readAsBytesSync(),
       latitude: -7.1867,
       longitude: 109.9228,
     );
@@ -118,10 +118,29 @@ void main() {
     expect(feed.last.id, post.id);
   });
 
+  test('an upload called off is not stored', () async {
+    final before = store.myPosts().length;
+    final cancel = CancelToken();
+    final form = FormData.fromMap({
+      'latitude': '-7.1867',
+      'longitude': '109.9228',
+      'photo': MultipartFile.fromStream(() async* {
+        yield [0xFF, 0xD8, 0xFF];
+        cancel.cancel();
+      }, 3, filename: 'a.jpg'),
+    });
+    await expectLater(
+      dio.post('/posts', data: form, cancelToken: cancel),
+      throwsA(isA<DioException>()),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(store.myPosts(), hasLength(before));
+  });
+
   test('demo pages run through dated then undated photos like the backend', () async {
     final repo = PostRepository(dio);
     for (var i = 0; i < 3; i++) {
-      await repo.createPost(photo: tempPhoto(), latitude: -7.1867, longitude: 109.9228);
+      await repo.createPost(id: 'x', photo: tempPhoto().readAsBytesSync(), latitude: -7.1867, longitude: 109.9228);
     }
     for (final limit in [1, 2, 3, 4]) {
       final seen = <PostModel>[];
@@ -144,7 +163,7 @@ void main() {
   test('an undated photo changes neither the cover nor the years of a place', () async {
     final before = store.locations().single;
     await PostRepository(dio)
-        .createPost(photo: tempPhoto(), latitude: -7.1867, longitude: 109.9228);
+        .createPost(id: 'x', photo: tempPhoto().readAsBytesSync(), latitude: -7.1867, longitude: 109.9228);
 
     final after = store.locations().single;
     expect(after['post_count'], 4);
@@ -155,7 +174,7 @@ void main() {
 
   test('a place with only undated photos has a cover and no years', () async {
     final post = await PostRepository(dio)
-        .createPost(photo: tempPhoto(), latitude: 0, longitude: 100);
+        .createPost(id: 'x', photo: tempPhoto().readAsBytesSync(), latitude: 0, longitude: 100);
 
     final place = store.locations().singleWhere((l) => l['id'] == post.locationId);
     expect(place['cover_url'], post.mediaUrl);
@@ -173,20 +192,32 @@ void main() {
     expect(quiet.single['distance'], closeTo(0, 1));
 
     // A new place about 11 km north outranks the older, bigger one.
-    await PostRepository(dio).createPost(photo: tempPhoto(), latitude: -7.0867, longitude: 109.9228);
+    await PostRepository(dio).createPost(id: 'x', photo: tempPhoto().readAsBytesSync(), latitude: -7.0867, longitude: 109.9228);
     final ranked = await trendingAt(-7.1867, 109.9228);
     expect(ranked.map((l) => l['recent_posts']), [1, 0]);
     expect(ranked.first['distance'], closeTo(11100, 200));
     expect(ranked.first['cover_url'], isNotNull);
   });
 
+  test('nearby places keep to the radius, nearest first, like the server', () async {
+    final repo = LocationRepository(dio);
+    await PostRepository(dio).createPost(id: 'x', photo: tempPhoto().readAsBytesSync(), latitude: -7.1767, longitude: 109.9228);
+    final near = await repo.getNearbyLocations(lat: -7.18, lng: 109.9228);
+    expect(near, hasLength(2));
+    expect(near.first.distance, closeTo(367, 10));
+    expect(await repo.getNearbyLocations(lat: -7.1867, lng: 109.9228, radius: 50), hasLength(1));
+    expect(await repo.getNearbyLocations(lat: 0, lng: 0), isEmpty);
+    expect(await status(dio.get('/locations', queryParameters: {'lat': 0, 'lng': 0, 'radius': -1})),
+        400);
+  });
+
   test('trending settles ties by photos, then distance, and stops at 20', () async {
     final repo = PostRepository(dio);
     // Eastward, about 1 km apart; the third place gets a second photo.
     for (var i = 1; i <= 21; i++) {
-      await repo.createPost(photo: tempPhoto(), latitude: -7.1867, longitude: 109.9228 + i * 0.01);
+      await repo.createPost(id: 'x', photo: tempPhoto().readAsBytesSync(), latitude: -7.1867, longitude: 109.9228 + i * 0.01);
     }
-    await repo.createPost(photo: tempPhoto(), latitude: -7.1867, longitude: 109.9528);
+    await repo.createPost(id: 'x', photo: tempPhoto().readAsBytesSync(), latitude: -7.1867, longitude: 109.9528);
 
     final list = await trendingAt(-7.1867, 109.9228);
     expect(list, hasLength(20));

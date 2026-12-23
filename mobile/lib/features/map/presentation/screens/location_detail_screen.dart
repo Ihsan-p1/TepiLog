@@ -166,6 +166,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
     final style = IconButton.styleFrom(
       backgroundColor: scheme.surfaceContainer,
       foregroundColor: scheme.onSurface,
+      fixedSize: const Size.square(48),
     );
     return Row(
       children: [

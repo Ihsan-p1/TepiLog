@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tepilog/features/map/data/location_repository.dart';
-import 'package:tepilog/shared/providers/photo_scheme_provider.dart';
-import 'package:tepilog/shared/widgets/tepi_image.dart';
+import 'package:tepilog/features/map/presentation/widgets/place_thumb.dart';
 
 /// A place in a list: its cover ringed in the photo's colour, name and [line].
-class PlaceRow extends ConsumerWidget {
+class PlaceRow extends StatelessWidget {
   const PlaceRow({
     super.key,
     required this.location,
     required this.line,
     required this.onOpen,
     this.rank,
+    this.action = 'Buka',
   });
 
   final Location location;
@@ -19,19 +18,18 @@ class PlaceRow extends ConsumerWidget {
   final VoidCallback onOpen;
   final int? rank;
 
+  /// What a tap does, for screen readers.
+  final String action;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final name = location.name ?? 'Tempat tanpa nama';
-    final cover = location.coverUrl;
-    final accent = cover == null
-        ? null
-        : ref.watch(photoSchemeProvider((cover, theme.brightness))).value?.primary;
 
     return Semantics(
       button: true,
-      label: rank == null ? 'Buka $name, $line' : 'Peringkat $rank, $name, $line',
+      label: rank == null ? '$action $name, $line' : 'Peringkat $rank, $name, $line',
       excludeSemantics: true,
       onTap: onOpen,
       child: InkWell(
@@ -54,24 +52,7 @@ class PlaceRow extends ConsumerWidget {
                 ),
                 const SizedBox(width: 10),
               ],
-              Container(
-                width: 66,
-                height: 66,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  border: Border.all(color: accent ?? scheme.outline, width: 2),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: cover == null
-                      ? ColoredBox(
-                          color: scheme.surfaceContainerHigh,
-                          child: Icon(Icons.photo_outlined, color: scheme.onSurfaceVariant),
-                        )
-                      : TepiImage(cover, thumb: kThumb),
-                ),
-              ),
+              PlaceThumb(cover: location.coverUrl),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

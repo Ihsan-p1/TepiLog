@@ -149,6 +149,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       style: IconButton.styleFrom(
                         backgroundColor: theme.colorScheme.surfaceContainer,
                         foregroundColor: theme.colorScheme.onSurface,
+                        fixedSize: const Size.square(48),
                       ),
                       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                       onPressed: () => Navigator.of(context).maybePop(),

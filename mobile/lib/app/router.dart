@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tepilog/app/main_shell.dart';
-import 'package:tepilog/app/theme.dart';
 import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tepilog/features/auth/presentation/screens/login_screen.dart';
 import 'package:tepilog/features/auth/presentation/screens/register_screen.dart';
+import 'package:tepilog/features/auth/presentation/screens/welcome_screen.dart';
 import 'package:tepilog/features/map/presentation/screens/home_screen.dart';
 import 'package:tepilog/features/map/presentation/screens/location_detail_screen.dart';
 import 'package:tepilog/features/post/presentation/screens/post_detail_screen.dart';
@@ -16,46 +16,51 @@ import 'package:tepilog/features/profile/presentation/screens/saved_places_scree
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
-// ponytail: screens not yet redesigned keep their dark look in light mode too;
-// each step of the redesign drops its screen from this wrapper.
-Widget _legacy(Widget screen) => Theme(data: AppTheme.dark, child: screen);
-
 // The bottom nav has four items but the shell has three branches: upload
 // (nav 2) is pushed full screen, so profile is nav 3 and branch 2.
 int navIndexForBranch(int branch) => branch >= 2 ? branch + 1 : branch;
 int branchForNavIndex(int nav) => nav > 2 ? nav - 1 : nav;
 
+const _authRoutes = {'/welcome', '/login', '/register'};
+
+/// One router for the life of the app. It looks again at where the user may be
+/// whenever they sign in or out; a new router each time would empty the form
+/// they are filling in.
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authProvider);
+  // Counts the changes. A bool would start out equal to the first sign-out of
+  // an app that was opened signed in, and so would not tell the router.
+  final signedInOrOut = ValueNotifier(0);
+  ref.listen(
+    authProvider.select((s) => s.status == AuthStatus.authenticated),
+    (_, _) => signedInOrOut.value++,
+  );
 
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/login',
+    initialLocation: '/welcome',
+    refreshListenable: signedInOrOut,
     redirect: (context, state) {
-      final isAuthenticated = authState.status == AuthStatus.authenticated;
-      final isAuthRoute = state.matchedLocation == '/login' ||
-          state.matchedLocation == '/register';
-
-      if (isAuthenticated && isAuthRoute) {
-        return '/home';
-      }
-
-      if (!isAuthenticated && !isAuthRoute) {
-        return '/login';
-      }
-
+      final signedIn = ref.read(authProvider).status == AuthStatus.authenticated;
+      final onAuthRoute = _authRoutes.contains(state.matchedLocation);
+      if (signedIn && onAuthRoute) return '/home';
+      if (!signedIn && !onAuthRoute) return '/welcome';
       return null;
     },
     routes: [
       GoRoute(
+        path: '/welcome',
+        name: 'welcome',
+        builder: (context, state) => const WelcomeScreen(),
+      ),
+      GoRoute(
         path: '/login',
         name: 'login',
-        builder: (context, state) => _legacy(const LoginScreen()),
+        builder: (context, state) => const LoginScreen(),
       ),
       GoRoute(
         path: '/register',
         name: 'register',
-        builder: (context, state) => _legacy(const RegisterScreen()),
+        builder: (context, state) => const RegisterScreen(),
       ),
 
       // Shell with bottom navigation
@@ -117,7 +122,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/upload',
         name: 'upload',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => _legacy(const UploadScreen()),
+        builder: (context, state) => const UploadScreen(),
       ),
       GoRoute(
         path: '/saved',
@@ -145,4 +150,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  ref.onDispose(router.dispose);
+  ref.onDispose(signedInOrOut.dispose);
+  return router;
 });

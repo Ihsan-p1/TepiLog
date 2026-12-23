@@ -4,16 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 /// "Warna dari Foto": no brand colour. A quiet grey ground and near-black
 /// ink; places and photos lend their own colour to the UI around them.
 class AppTheme {
-  // Legacy dark palette, still read by screens not yet redesigned.
-  static const Color primary = Color(0xFF1C1C1E); // Near-black
-  static const Color accent = Color(0xFFD6D3D1);  // Stone/Warm Gray 200
-  static const Color background = Color(0xFF000000); // Pure Black for photo pop
-  static const Color surface = Color(0xFF1C1C1E);
-  static const Color error = Color(0xFFFF453A); // iOS style red
-  static const Color textPrimary = Color(0xFFFFFFFF);
-  static const Color textSecondary = Color(0xFFA1A1AA); // Zinc 400
-  static const Color border = Color(0xFF3F3F46); // Zinc 700
-
   static const lightScheme = ColorScheme(
     brightness: Brightness.light,
     primary: Color(0xFF111214),
@@ -66,6 +56,18 @@ class AppTheme {
     surfaceTint: Colors.transparent,
   );
 
+  /// A field with its label inside the box, above the text.
+  static InputDecoration labelled(String label) => InputDecoration(
+        labelText: label,
+        contentPadding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+      );
+
+  /// A main button that is at work: disabled, but its text is the news.
+  static ButtonStyle busyButton(ColorScheme scheme) => FilledButton.styleFrom(
+        disabledBackgroundColor: scheme.surfaceContainerHigh,
+        disabledForegroundColor: scheme.onSurface,
+      );
+
   static ThemeData get light => _build(lightScheme);
   static ThemeData get dark => _build(darkScheme);
 
@@ -103,6 +105,7 @@ class AppTheme {
         headlineSmall: title(24),
         titleLarge: title(20),
         titleMedium: base.titleMedium?.copyWith(letterSpacing: -0.2),
+        bodyLarge: base.bodyLarge?.copyWith(letterSpacing: -0.1),
         bodyMedium: base.bodyMedium?.copyWith(fontSize: 15, letterSpacing: -0.1),
         bodySmall: base.bodySmall?.copyWith(
           fontSize: 13,
@@ -156,13 +159,17 @@ class AppTheme {
         filled: true,
         fillColor: scheme.surfaceContainer,
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-        border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(
+        border: _BoxBorder(borderRadius: radius, borderSide: BorderSide.none),
+        enabledBorder: _BoxBorder(borderRadius: radius, borderSide: BorderSide.none),
+        focusedBorder: _BoxBorder(
           borderRadius: radius,
           borderSide: BorderSide(color: scheme.onSurface, width: 1.5),
         ),
-        errorBorder: OutlineInputBorder(
+        focusedErrorBorder: _BoxBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: scheme.error, width: 2),
+        ),
+        errorBorder: _BoxBorder(
           borderRadius: radius,
           borderSide: BorderSide(color: scheme.error, width: 1.5),
         ),
@@ -176,4 +183,38 @@ class AppTheme {
       ),
     );
   }
+}
+
+/// An outline that leaves the label inside the box. The plain one puts a
+/// floating label on the line itself, which a filled box has not.
+class _BoxBorder extends OutlineInputBorder {
+  const _BoxBorder({super.borderRadius, super.borderSide});
+
+  @override
+  bool get isOutline => false;
+
+  // No gap in the line for a label that is not on it.
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) =>
+      super.paint(canvas, rect, textDirection: textDirection);
+
+  // A field animates between its borders. The plain versions would return a
+  // plain outline here, and keep it once the animation is over.
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is _BoxBorder ? _mix(a, this, t) : null;
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is _BoxBorder ? _mix(this, b, t) : null;
+
+  static _BoxBorder _mix(_BoxBorder a, _BoxBorder b, double t) => _BoxBorder(
+        borderRadius: BorderRadius.lerp(a.borderRadius, b.borderRadius, t)!,
+        borderSide: BorderSide.lerp(a.borderSide, b.borderSide, t),
+      );
 }

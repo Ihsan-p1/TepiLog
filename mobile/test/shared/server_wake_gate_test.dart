@@ -28,16 +28,16 @@ class _NoTokens extends TokenStorage {
   Future<void> clear() async {}
 }
 
-const _wakeText ='Server sedang bangun, biasanya sekitar 1 menit';
+const _wakeText = 'Server sedang bangun';
 const _appText = 'app';
 // Covers both a timeout and an instant refusal, so it names no duration.
-const _failText = 'Server tidak bisa dihubungi.';
+const _failText = 'Server tidak bisa dihubungi';
 
 void main() {
   late Completer<void> reply;
 
   Future<void> pumpGate(WidgetTester tester,
-      {Future<void> Function()? ping}) async {
+      {Future<void> Function()? ping, Widget child = const Text(_appText)}) async {
     // Created here, inside the fake-time zone; a Completer made in setUp
     // delivers its reply on the real event loop, after pump has returned.
     reply = Completer<void>();
@@ -47,8 +47,8 @@ void main() {
         tokenStorageProvider.overrideWithValue(_NoTokens()),
         healthPingProvider.overrideWithValue(ping ?? () => reply.future),
       ],
-      child: const MaterialApp(
-        home: ServerWakeGate(child: Text(_appText)),
+      child: MaterialApp(
+        home: ServerWakeGate(child: child),
       ),
     ));
   }
@@ -67,11 +67,39 @@ void main() {
     await pumpGate(tester);
     await tester.pump(const Duration(seconds: 3));
     expect(find.text(_wakeText), findsOneWidget);
+    expect(tester.getSemantics(find.text(_wakeText)), isSemantics(isLiveRegion: true));
 
     reply.complete();
     await tester.pump();
     expect(find.text(_wakeText), findsNothing);
     expect(find.text(_appText), findsOneWidget);
+  });
+
+  testWidgets('a form under the wake screen keeps what was typed', (tester) async {
+    await pumpGate(tester, child: const Material(child: TextField()));
+    await tester.enterText(find.byType(TextField), 'a@x.id');
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text(_wakeText), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+
+    reply.complete();
+    await tester.pump();
+    expect(find.text('a@x.id'), findsOneWidget);
+  });
+
+  testWidgets('the wait is counted from the first request, or from the retry', (tester) async {
+    var calls = 0;
+    await pumpGate(tester, ping: () => ++calls == 1 ? Future.error(Exception('x')) : reply.future);
+    await tester.pump();
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pump();
+    expect(find.textContaining('Sudah 0 detik'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 60));
+    expect(find.text('Biasanya sekitar 1 menit. Sudah 60 detik.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Lebih lama dari biasanya. Sudah 61 detik.'), findsOneWidget);
+    reply.complete();
+    await tester.pump();
   });
 
   testWidgets('refused connection shows the failure state', (tester) async {
@@ -81,7 +109,7 @@ void main() {
     expect(find.text(_failText), findsOneWidget);
     expect(find.text('Coba lagi'), findsOneWidget);
     // Offline the login screen is unreachable, so demo is offered here too.
-    expect(find.text('Coba demo'), findsOneWidget);
+    expect(find.text('Coba tanpa akun'), findsOneWidget);
     expect(find.text(_wakeText), findsNothing);
   });
 
@@ -112,11 +140,11 @@ void main() {
     expect(find.text('Coba lagi'), findsOneWidget);
   });
 
-  testWidgets('Coba demo sambil menunggu enters demo', (tester) async {
+  testWidgets('Coba tanpa akun dulu enters demo', (tester) async {
     await pumpGate(tester);
     await tester.pump(const Duration(seconds: 3));
 
-    await tester.tap(find.text('Coba demo sambil menunggu'));
+    await tester.tap(find.text('Coba tanpa akun dulu'));
     await tester.pump();
 
     final container =

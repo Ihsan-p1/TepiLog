@@ -9,6 +9,7 @@ import 'package:tepilog/features/demo/data/demo_store.dart';
 import 'package:tepilog/features/demo/presentation/demo_mode_provider.dart';
 import 'package:tepilog/features/map/presentation/providers/map_provider.dart';
 import 'package:tepilog/features/post/presentation/providers/upload_provider.dart';
+import 'package:tepilog/shared/network_message.dart';
 import 'package:tepilog/shared/providers/dio_provider.dart';
 
 const kSessionExpired = 'Sesi berakhir. Masuk lagi untuk melanjutkan.';
@@ -21,19 +22,15 @@ class AuthState {
   final User? user;
   final String? error;
 
+  /// The server refused the email and password, rather than failing itself.
+  final bool wrongCredentials;
+
   const AuthState({
     this.status = AuthStatus.initial,
     this.user,
     this.error,
+    this.wrongCredentials = false,
   });
-
-  AuthState copyWith({AuthStatus? status, User? user, String? error}) {
-    return AuthState(
-      status: status ?? this.status,
-      user: user ?? this.user,
-      error: error,
-    );
-  }
 }
 
 // Auth notifier
@@ -42,6 +39,10 @@ class AuthNotifier extends Notifier<AuthState> {
   AuthState build() => const AuthState();
 
   AuthRepository get _authRepo => AuthRepository(ref.read(dioProvider));
+
+  /// Goes up whenever the user picks another way in or out, so a sign-in that
+  /// is still running knows that it has been overtaken.
+  int _choice = 0;
 
   Future<void> checkAuth() async {
     if (ref.read(demoModeProvider)) {
@@ -52,10 +53,7 @@ class AuthNotifier extends Notifier<AuthState> {
     if (tokenStorage.hasToken) {
       final userData = tokenStorage.userData;
       if (userData != null) {
-        state = AuthState(
-          status: AuthStatus.authenticated,
-          user: User.fromJson(userData),
-        );
+        state = AuthState(status: AuthStatus.authenticated, user: User.fromJson(userData));
         return;
       }
     }
@@ -66,79 +64,40 @@ class AuthNotifier extends Notifier<AuthState> {
     required String email,
     required String password,
     required String username,
-  }) async {
-    state = state.copyWith(status: AuthStatus.loading, error: null);
-    try {
-      final result = await _authRepo.register(
-        email: email,
-        password: password,
-        username: username,
-      );
-      // The user went into demo while this request was in flight.
-      if (ref.read(demoModeProvider)) return;
-      final tokenStorage = ref.read(tokenStorageProvider);
-      await tokenStorage.saveTokens(
-        accessToken: result.tokens.accessToken,
-        refreshToken: result.tokens.refreshToken,
-      );
-      await tokenStorage.saveUserData(result.user.toJson());
-      state = AuthState(
-        status: AuthStatus.authenticated,
-        user: result.user,
-      );
-    } on DioException catch (e) {
-      if (ref.read(demoModeProvider)) return;
-      final message =
-          e.response?.data?['error'] as String? ?? 'Registrasi gagal';
-      state = AuthState(
-        status: AuthStatus.unauthenticated,
-        error: message,
-      );
-    } catch (e) {
-      if (ref.read(demoModeProvider)) return;
-      debugPrint('Register error: $e');
-      state = const AuthState(
-        status: AuthStatus.unauthenticated,
-        error: 'Terjadi kesalahan, coba lagi',
-      );
-    }
-  }
+  }) => _signIn((repo) => repo.register(email: email, password: password, username: username));
 
-  Future<void> login({
-    required String email,
-    required String password,
-  }) async {
-    state = state.copyWith(status: AuthStatus.loading, error: null);
+  Future<void> login({required String email, required String password}) =>
+      _signIn((repo) => repo.login(email: email, password: password));
+
+  Future<void> _signIn(Future<SignedIn> Function(AuthRepository) ask) async {
+    final mine = ++_choice;
+    final repo = _authRepo;
+    final tokenStorage = ref.read(tokenStorageProvider);
+    state = const AuthState(status: AuthStatus.loading);
     try {
-      final result = await _authRepo.login(
-        email: email,
-        password: password,
-      );
-      // The user went into demo while this request was in flight.
-      if (ref.read(demoModeProvider)) return;
-      final tokenStorage = ref.read(tokenStorageProvider);
-      await tokenStorage.saveTokens(
-        accessToken: result.tokens.accessToken,
-        refreshToken: result.tokens.refreshToken,
-      );
-      await tokenStorage.saveUserData(result.user.toJson());
-      state = AuthState(
-        status: AuthStatus.authenticated,
-        user: result.user,
-      );
-    } on DioException catch (e) {
-      if (ref.read(demoModeProvider)) return;
-      final message =
-          e.response?.data?['error'] as String? ?? 'Login gagal';
-      state = AuthState(
-        status: AuthStatus.unauthenticated,
-        error: message,
-      );
+      final result = await ask(repo);
+      final refreshToken = result.tokens.refreshToken;
+      if (mine == _choice) {
+        await tokenStorage.saveTokens(
+          accessToken: result.tokens.accessToken,
+          refreshToken: refreshToken,
+        );
+      }
+      if (mine == _choice) await tokenStorage.saveUserData(result.user.toJson());
+      if (mine == _choice) {
+        state = AuthState(status: AuthStatus.authenticated, user: result.user);
+        return;
+      }
+      // The user went into demo meanwhile: nobody will use this session.
+      if (tokenStorage.refreshToken == refreshToken) await tokenStorage.clear();
+      _endOnServer(repo, refreshToken);
     } catch (e) {
-      if (ref.read(demoModeProvider)) return;
-      state = const AuthState(
+      if (mine != _choice) return;
+      if (e is! DioException) debugPrint('Sign-in failed (${e.runtimeType})');
+      state = AuthState(
         status: AuthStatus.unauthenticated,
-        error: 'Terjadi kesalahan, coba lagi',
+        error: networkMessage(e),
+        wrongCredentials: e is DioException && e.response?.statusCode == 401,
       );
     }
   }
@@ -148,6 +107,7 @@ class AuthNotifier extends Notifier<AuthState> {
   /// Ends any real session first: demo can be entered from the wake screen
   /// while signed in, and leaving demo must not bring that account back.
   Future<void> enterDemo() async {
+    _choice++;
     await _endSession();
     await ref.read(demoModeProvider.notifier).enter();
     state = _demoState;
@@ -159,6 +119,7 @@ class AuthNotifier extends Notifier<AuthState> {
   );
 
   Future<void> logout() async {
+    _choice++;
     if (ref.read(demoModeProvider)) {
       // First, or Saya asks the real server for this user's photos.
       state = const AuthState(status: AuthStatus.unauthenticated);
@@ -194,13 +155,17 @@ class AuthNotifier extends Notifier<AuthState> {
     final repo = _authRepo;
     await tokens.clear();
     _forgetUser();
-    if (refresh == null) return;
-    unawaited(repo.logout(refresh).catchError(
-        (Object e) => debugPrint('Logout not confirmed by the server (${e.runtimeType})')));
+    if (refresh != null) _endOnServer(repo, refresh);
   }
+
+  static void _endOnServer(AuthRepository repo, String refreshToken) => unawaited(
+    repo
+        .logout(refreshToken)
+        .catchError(
+          (Object e) => debugPrint('Logout not confirmed by the server (${e.runtimeType})'),
+        ),
+  );
 }
 
 // Provider
-final authProvider = NotifierProvider<AuthNotifier, AuthState>(
-  AuthNotifier.new,
-);
+final authProvider = NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);

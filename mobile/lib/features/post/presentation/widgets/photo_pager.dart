@@ -22,7 +22,7 @@ String _clock(DateTime dt) {
 }
 
 /// "Diambil 28 Mei 2025 pukul 08.34 WIB", or that the date is not known.
-String _captureLine(DateTime? takenAt) => takenAt == null
+String captureLine(DateTime? takenAt) => takenAt == null
     ? 'Tanggal tidak diketahui'
     : 'Diambil ${formatDay(takenAt)} pukul ${_clock(takenAt)}';
 
@@ -87,7 +87,7 @@ class _Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final captured = _captureLine(post.takenAt);
+    final captured = captureLine(post.takenAt);
     return Semantics(
       image: true,
       label: 'Foto $position dari $count, ${captured[0].toLowerCase()}${captured.substring(1)}',

@@ -25,21 +25,22 @@ EXIF timestamps are central to this. When you upload a photo, TepiLog reads the 
 - Brute-force protection: `helmet` security headers + per-IP rate limiting on auth endpoints
 
 ### Interactive map (home)
-- Google Maps with custom dark styling
-- Location markers with post count badges
-- Bottom sheet preview on marker tap, showing location name, post count, and recent thumbnails
-- Tap to navigate to Location Detail
+- Google Maps with its own light and dark style
+- Each place is a pin with its newest photo and its number of photos
+- A tap on a pin shows a card with the name, photo count and years, which opens the place
 
 ### Location detail
-- Chronological photo feed with EXIF timestamp overlays
+- Photos in chapters by year, dated by EXIF; photos without a date come last
 - Sort toggle: recent / oldest
-- Timeline slider to filter posts by year range
+- A bar of years to jump to a chapter
 - Save/bookmark toggle
 
-### Upload wizard, 3 steps
-1. Photo: pick from the gallery or the camera, EXIF read automatically
-2. Location: autocomplete search across 169 Indonesian seed locations, or a manual map pin
-3. Caption: optional caption, EXIF preview, publish
+### Upload, on one page
+- Photo from the gallery or the camera; its capture date is read from EXIF, or shown as unknown
+- Place by name, or by moving the map under a pin. A point within 50 m of a known place says that the photo will join it
+- Optional caption, upload progress, and a failed upload keeps the photo and what was filled in
+- The photo is redrawn on the phone before it is sent, so its GPS coordinates and camera serial number stay there
+- A retry after a lost connection does not store the photo twice: each picked photo has one id for all tries
 
 ### Post detail
 - Full photo display with EXIF badge (`taken · 17 Mar 2025, 06:42 WIB`)
@@ -137,12 +138,12 @@ TepiLog/
 │       ├── main.dart
 │       ├── app/
 │       │   ├── router.dart       # GoRouter + StatefulShellRoute
-│       │   ├── theme.dart        # Dark monochromatic theme
+│       │   ├── theme.dart        # Light and dark theme
 │       │   └── main_shell.dart   # Bottom nav (4 tabs)
 │       ├── features/
 │       │   ├── auth/
 │       │   ├── map/              # HomeScreen, LocationDetail
-│       │   ├── post/             # Upload wizard, PostDetail, TagOnMap
+│       │   ├── post/             # Upload, PlacePicker, PostDetail
 │       │   ├── trending/
 │       │   └── profile/
 │       └── shared/
@@ -294,11 +295,11 @@ The mobile `baseUrl` is read from `String.fromEnvironment('API_BASE_URL')` with 
 
 ## Design
 
-- Theme: dark monochromatic, `#1C1C1E` base, Plus Jakarta Sans
-- Navigation: bottom nav bar with map, trending, upload, and profile
-- Upload: 3-step wizard with a step progress indicator
-- Location detail: vertical card feed with EXIF overlays and a timeline slider
-- Post detail: scrollable layout with a sticky comment input
+- No brand colour: each place and photo lends its own dominant colour to the UI around it
+- Light and dark follow the system, Plus Jakarta Sans, copy in Indonesian
+- Navigation: a floating bar with Peta, Ramai, Unggah and Saya
+- Place screen: photos as chapters by year. Photo screen: swipe through a place in time order
+- The first screen offers the demo without an account next to signing in
 
 ## License
 

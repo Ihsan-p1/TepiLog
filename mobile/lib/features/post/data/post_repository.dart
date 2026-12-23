@@ -122,17 +122,24 @@ class PostRepository {
     return null;
   }
 
-  /// Upload post with photo
+  /// Upload post with photo.
+  ///
+  /// [id] is made once per picked photo: the server answers a second upload
+  /// under the same id with the photo it already has.
   Future<PostModel> createPost({
-    required File photo,
+    required String id,
+    required Uint8List photo,
     required double latitude,
     required double longitude,
     String? caption,
     DateTime? takenAt,
     String? locationName,
+    CancelToken? cancel,
+    ProgressCallback? onSend,
   }) async {
     final formData = FormData.fromMap({
-      'photo': await MultipartFile.fromFile(photo.path, filename: photo.path.split('/').last),
+      'id': id,
+      'photo': MultipartFile.fromBytes(photo, filename: 'foto.jpg'),
       'latitude': latitude.toString(),
       'longitude': longitude.toString(),
       'caption': ?caption,
@@ -145,7 +152,15 @@ class PostRepository {
     final response = await _dio.post(
       ApiConstants.posts,
       data: formData,
-      options: Options(contentType: 'multipart/form-data'),
+      cancelToken: cancel,
+      onSendProgress: onSend,
+      options: Options(
+        contentType: 'multipart/form-data',
+        sendTimeout: const Duration(minutes: 2),
+        // The server passes the photo on to storage before it answers. Giving up
+        // sooner would call a stored photo failed.
+        receiveTimeout: const Duration(seconds: 60),
+      ),
     );
     return PostModel.fromJson(response.data);
   }

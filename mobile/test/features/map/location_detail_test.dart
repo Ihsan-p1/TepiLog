@@ -9,13 +9,13 @@ import 'package:tepilog/features/map/presentation/screens/location_detail_screen
 import 'package:tepilog/shared/providers/dio_provider.dart';
 import 'package:tepilog/shared/providers/photo_scheme_provider.dart';
 
-Map<String, dynamic> _post(String id, String takenAt) => {
+Map<String, dynamic> _post(String id, String? takenAt) => {
       'id': id,
       'media_url': 'asset:assets/demo/prau/prau-01.jpg',
       'media_type': 'photo',
       'caption': null,
       'taken_at': takenAt,
-      'uploaded_at': takenAt,
+      'uploaded_at': '2026-01-01T00:00:00.000Z',
       'user_id': 'u',
       'location_id': 'prau',
       'user': {'id': 'u', 'username': 'tomorrow', 'avatar_url': null},
@@ -111,6 +111,33 @@ void main() {
 
     expect(find.bySemanticsLabel(RegExp('^Bab ')), findsNothing);
     expect(find.byType(SliverGrid), findsOneWidget);
+  });
+
+  testWidgets('undated photos get their own last chapter and leave the years alone', (tester) async {
+    await pumpDetail(tester, [
+      _post('a', '2025-05-28T01:34:00.000Z'),
+      _post('b', '2019-08-17T22:00:00.000Z'),
+      _post('c', null),
+    ]);
+
+    expect(find.text('3 foto · 2019–2025'), findsOneWidget);
+    expect(find.bySemanticsLabel('Bab tanpa tanggal'), findsOneWidget);
+    expect(find.bySemanticsLabel('Foto tanpa tanggal'), findsOneWidget);
+    expect(find.textContaining('2026'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('Tanpa tanggal'));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.bySemanticsLabel('Tanpa tanggal')).flagsCollection.isSelected,
+        Tristate.isTrue);
+  });
+
+  testWidgets('a place with only undated photos shows no year, also in large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpDetail(tester, [_post('a', null), _post('b', null)]);
+
+    expect(find.text('Tanpa tanggal'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'20\d\d')), findsNothing);
   });
 
   testWidgets('a failed load says so and can retry', (tester) async {

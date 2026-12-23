@@ -4,16 +4,20 @@ import 'package:tepilog/shared/widgets/tepi_image.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-/// One year of a place's photos, newest photo first.
+/// One year of a place's photos, newest photo first. [year] is null for the
+/// photos without a capture date.
 class YearChapter {
   YearChapter(this.year, this.posts);
 
-  final int year;
+  final int? year;
   final List<PostModel> posts;
+
+  String get title => year?.toString() ?? 'Tanpa tanggal';
 
   /// "Mei–Agu · 8 foto": the months the year's photos span and their count.
   String get line {
-    final months = posts.map((p) => p.takenAt.month).toSet().toList()..sort();
+    final months = posts.map((p) => p.takenAt?.month).nonNulls.toSet().toList()..sort();
+    if (months.isEmpty) return '${posts.length} foto';
     final span = months.length == 1
         ? _months[months.first - 1]
         : '${_months[months.first - 1]}–${_months[months.last - 1]}';
@@ -21,13 +25,14 @@ class YearChapter {
   }
 }
 
-/// Groups photos into chapters by capture year (local time), newest first.
+/// Groups photos into chapters by capture year (local time), newest first,
+/// with undated photos in a chapter of their own at the end.
 List<YearChapter> chaptersByYear(List<PostModel> posts) {
-  final sorted = [...posts]..sort((a, b) => b.takenAt.compareTo(a.takenAt));
+  final sorted = [...posts]..sort(PostModel.byCapture(newestFirst: true));
   final chapters = <YearChapter>[];
   for (final post in sorted) {
-    if (chapters.isEmpty || chapters.last.year != post.takenAt.year) {
-      chapters.add(YearChapter(post.takenAt.year, []));
+    if (chapters.isEmpty || chapters.last.year != post.takenAt?.year) {
+      chapters.add(YearChapter(post.takenAt?.year, []));
     }
     chapters.last.posts.add(post);
   }
@@ -51,18 +56,25 @@ class ChapterTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final year = Text(
-      '${chapter.year}',
+    final label = Text(
+      chapter.title,
       style: text.headlineSmall?.copyWith(
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
+    final title = asChapter
+        ? Semantics(
+            header: true,
+            label: 'Bab ${chapter.year ?? 'tanpa tanggal'}',
+            child: ExcludeSemantics(child: label),
+          )
+        : label;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        asChapter
-            ? Semantics(header: true, label: 'Bab ${chapter.year}', child: ExcludeSemantics(child: year))
-            : year,
+        // Words, unlike a year, can outgrow the row in large text. The wider
+        // share keeps "tanggal" in one piece at 2.0x.
+        chapter.year == null ? Flexible(flex: 3, child: title) : title,
         const SizedBox(width: 10),
         Container(
           width: 7,
@@ -161,7 +173,7 @@ class PhotoTile extends StatelessWidget {
     final shape = BorderRadius.circular(radius);
     return Semantics(
       button: true,
-      label: 'Foto ${t.day} ${_months[t.month - 1]} ${t.year}',
+      label: t == null ? 'Foto tanpa tanggal' : 'Foto ${t.day} ${_months[t.month - 1]} ${t.year}',
       excludeSemantics: true,
       onTap: onTap,
       child: AspectRatio(
@@ -224,7 +236,7 @@ class YearBar extends StatelessWidget {
           return Semantics(
             button: true,
             selected: selected,
-            label: 'Tahun ${chapters[i].year}',
+            label: chapters[i].year == null ? chapters[i].title : 'Tahun ${chapters[i].year}',
             excludeSemantics: true,
             onTap: () => onSelect(i),
             child: InkWell(
@@ -242,7 +254,7 @@ class YearBar extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(20)),
                   child: Text(
-                    '${chapters[i].year}',
+                    chapters[i].title,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: ink,
                       fontWeight: FontWeight.w700,

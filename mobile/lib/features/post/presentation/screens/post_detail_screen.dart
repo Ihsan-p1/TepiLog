@@ -61,7 +61,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       final opened = await repo.getPostDetail(widget.postId);
       final posts = await repo.getAllPostsByLocation(opened.locationId);
       if (!posts.any((p) => p.id == opened.id)) posts.add(opened);
-      posts.sort((a, b) => a.takenAt.compareTo(b.takenAt));
+      posts.sort(PostModel.byCapture(newestFirst: false));
       final index = posts.indexWhere((p) => p.id == opened.id);
 
       if (!mounted) return;

@@ -14,6 +14,7 @@ const getNearbyLocations = async (req, res, next) => {
 
     // Menggunakan raw SQL via service untuk pencarian radius PostGIS.
     // cover_url = foto terbaru (taken_at) untuk pin peta; first/last_taken_at = rentang tahun.
+    // Foto tanpa tanggal hanya jadi sampul kalau tidak ada foto bertanggal.
     const locations = await prisma.$queryRaw`
       SELECT l.id, l.name, l.latitude, l.longitude, l.post_count,
              ST_Distance(l.coordinates, ST_MakePoint(${parseFloat(lng)}, ${parseFloat(lat)})::geography) as distance,
@@ -23,7 +24,7 @@ const getNearbyLocations = async (req, res, next) => {
       LEFT JOIN LATERAL (
         SELECT p.media_url FROM posts p
         WHERE p.location_id = l.id
-        ORDER BY p.taken_at DESC
+        ORDER BY p.taken_at DESC NULLS LAST, p.id DESC
         LIMIT 1
       ) cover ON true
       LEFT JOIN LATERAL (

@@ -21,6 +21,11 @@ String _clock(DateTime dt) {
   return RegExp(r'^[A-Z]{2,5}$').hasMatch(zone) ? '$hm $zone' : hm;
 }
 
+/// "Diambil 28 Mei 2025 pukul 08.34 WIB", or that the date is not known.
+String _captureLine(DateTime? takenAt) => takenAt == null
+    ? 'Tanggal tidak diketahui'
+    : 'Diambil ${formatDay(takenAt)} pukul ${_clock(takenAt)}';
+
 /// The photos of one place in time order, swiped sideways. Neighbours peek
 /// in at the edges, dimmed and set back; the capture time rides on top.
 class PhotoPager extends StatelessWidget {
@@ -82,9 +87,10 @@ class _Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final captured = _captureLine(post.takenAt);
     return Semantics(
       image: true,
-      label: 'Foto $position dari $count, diambil ${formatDay(post.takenAt)} pukul ${_clock(post.takenAt)}',
+      label: 'Foto $position dari $count, ${captured[0].toLowerCase()}${captured.substring(1)}',
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: Stack(
@@ -109,7 +115,7 @@ class _Photo extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                       child: Text(
-                        'Diambil ${formatDay(post.takenAt)} pukul ${_clock(post.takenAt)}',
+                        captured,
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                               color: Colors.white,

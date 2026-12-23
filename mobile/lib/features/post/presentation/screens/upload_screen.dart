@@ -30,7 +30,6 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
   late double _lng;
   bool _hasTaggedLocation = false;
   String? _selectedLocationName;
-  DateTime? _exifDate;
 
   @override
   void initState() {
@@ -144,10 +143,10 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          if (uploadState.exifDate != null) ...[
-            _exifDetected(uploadState.exifDate!),
-            Builder(builder: (_) { _exifDate = uploadState.exifDate; return const SizedBox(); }),
-          ],
+          if (uploadState.exifDate != null)
+            _exifDetected(uploadState.exifDate!)
+          else
+            _captureDate(uploadState),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: () => _pickImage(),
@@ -231,11 +230,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                         _selectedLocationName!,
                         style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
                       ),
-                    if (_exifDate != null)
-                      Text(
-                        'taken · ${_formatDate(_exifDate!)}',
-                        style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
-                      ),
+                    _captureDate(uploadState),
                   ],
                 ),
               ),
@@ -356,6 +351,8 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
 
   // STEP 3: Caption
   Widget _buildCaptionStep(UploadState uploadState) {
+    final exifDate = uploadState.exifDate;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -382,11 +379,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                         _selectedLocationName!,
                         style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
                       ),
-                    if (_exifDate != null)
-                      Text(
-                        'taken · ${_formatDate(_exifDate!)}',
-                        style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
-                      ),
+                    _captureDate(uploadState),
                   ],
                 ),
               ),
@@ -408,7 +401,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
         const SizedBox(height: 20),
 
         // EXIF detected
-        if (_exifDate != null)
+        if (exifDate != null)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
@@ -423,13 +416,25 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                 const Icon(Icons.access_time, size: 13, color: AppTheme.textSecondary),
                 const SizedBox(width: 4),
                 Text(
-                  _formatDate(_exifDate!),
+                  _formatDate(exifDate),
                   style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                 ),
               ],
             ),
           ),
       ],
+    );
+  }
+
+  /// The photo's capture date, or that it has none; empty while still reading.
+  Widget _captureDate(UploadState uploadState) {
+    final date = uploadState.exifDate;
+    if (date == null && uploadState.status == UploadStatus.extractingExif) {
+      return const SizedBox.shrink();
+    }
+    return Text(
+      date == null ? 'Tanggal tidak diketahui' : 'taken · ${_formatDate(date)}',
+      style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
     );
   }
 

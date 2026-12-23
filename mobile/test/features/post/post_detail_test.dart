@@ -9,7 +9,7 @@ import 'package:tepilog/shared/providers/photo_scheme_provider.dart';
 
 const _place = {'id': 'prau', 'name': 'Gunung Prau', 'latitude': -7.18, 'longitude': 109.92};
 
-Map<String, dynamic> _post(String id, String takenAt, {String? caption}) => {
+Map<String, dynamic> _post(String id, String? takenAt, {String? caption}) => {
       'id': id,
       'media_url': 'asset:assets/demo/prau/prau-01.jpg',
       'media_type': 'photo',
@@ -73,11 +73,12 @@ class _Api extends Interceptor {
 void main() {
   late _Api api;
 
-  Future<void> pumpPhoto(WidgetTester tester, String postId) async {
+  Future<void> pumpPhoto(WidgetTester tester, String postId,
+      {List<Map<String, dynamic>> extra = const []}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
-    api = _Api();
+    api = _Api()..posts.insertAll(0, extra);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         dioProvider.overrideWithValue(Dio()..interceptors.add(api)),
@@ -101,6 +102,15 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^Foto 2 dari 3, diambil')), findsOneWidget);
     expect(find.textContaining('Diambil 11 Mei 2023 pukul'), findsOneWidget);
     expect(find.text('Kabut pagi'), findsOneWidget);
+  });
+
+  testWidgets('an undated photo says so and comes after the dated ones', (tester) async {
+    await pumpPhoto(tester, 'x', extra: [_post('x', null)]);
+
+    expect(find.bySemanticsLabel(RegExp('^Foto 4 dari 4, tanggal tidak diketahui')), findsOneWidget);
+    expect(find.text('Tanggal tidak diketahui'), findsOneWidget);
+    // The upload date stays visible under its own name.
+    expect(find.textContaining('diunggah 1 Jun 2025'), findsOneWidget);
   });
 
   testWidgets('comments read oldest first', (tester) async {

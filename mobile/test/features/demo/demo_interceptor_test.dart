@@ -91,7 +91,7 @@ void main() {
   test('PostRepository.getPostsByLocation parses the demo feed', () async {
     final feed = await PostRepository(dio).getPostsByLocation(locationId: 'seed-loc-prau');
     expect(feed.posts, hasLength(3));
-    expect(feed.posts.first.takenAt.isAfter(feed.posts.last.takenAt), isTrue);
+    expect(feed.posts.first.takenAt!.isAfter(feed.posts.last.takenAt!), isTrue);
     expect(feed.posts.first.user?.username, 'tomorrow');
     expect(feed.hasMore, isFalse);
   });
@@ -103,14 +103,64 @@ void main() {
     expect(locations.single.postCount, 3);
   });
 
-  test('PostRepository.createPost with no EXIF date still creates a post', () async {
-    final post = await PostRepository(dio).createPost(
+  test('a photo with no EXIF date is stored undated and listed last', () async {
+    final repo = PostRepository(dio);
+    final post = await repo.createPost(
       photo: tempPhoto(),
       latitude: -7.1867,
       longitude: 109.9228,
     );
-    expect(post.takenAt.difference(DateTime.now()).inSeconds.abs(), lessThan(5));
+    expect(post.takenAt, isNull);
     expect(post.locationId, 'seed-loc-prau');
+
+    final feed = await repo.getAllPostsByLocation('seed-loc-prau');
+    expect(feed, hasLength(4));
+    expect(feed.last.id, post.id);
+  });
+
+  test('demo pages run through dated then undated photos like the backend', () async {
+    final repo = PostRepository(dio);
+    for (var i = 0; i < 3; i++) {
+      await repo.createPost(photo: tempPhoto(), latitude: -7.1867, longitude: 109.9228);
+    }
+    for (final limit in [1, 2, 3, 4]) {
+      final seen = <PostModel>[];
+      PostFeedResponse feed;
+      String? cursor;
+      do {
+        feed = await repo.getPostsByLocation(
+            locationId: 'seed-loc-prau', cursor: cursor, limit: limit);
+        seen.addAll(feed.posts);
+        cursor = feed.nextCursor;
+      } while (feed.hasMore);
+
+      expect(seen.take(3).map((p) => p.id), ['seed-post-02', 'seed-post-03', 'seed-post-01']);
+      final undated = seen.skip(3).map((p) => p.id).toList();
+      expect(undated.toSet(), hasLength(3), reason: 'limit $limit');
+      expect(undated, [...undated]..sort((a, b) => b.compareTo(a)));
+    }
+  });
+
+  test('an undated photo changes neither the cover nor the years of a place', () async {
+    final before = store.locations().single;
+    await PostRepository(dio)
+        .createPost(photo: tempPhoto(), latitude: -7.1867, longitude: 109.9228);
+
+    final after = store.locations().single;
+    expect(after['post_count'], 4);
+    for (final key in ['cover_url', 'first_taken_at', 'last_taken_at']) {
+      expect(after[key], before[key], reason: key);
+    }
+  });
+
+  test('a place with only undated photos has a cover and no years', () async {
+    final post = await PostRepository(dio)
+        .createPost(photo: tempPhoto(), latitude: 0, longitude: 100);
+
+    final place = store.locations().singleWhere((l) => l['id'] == post.locationId);
+    expect(place['cover_url'], post.mediaUrl);
+    expect(place['first_taken_at'], isNull);
+    expect(place['last_taken_at'], isNull);
   });
 
   test('unknown route is 404', () async {

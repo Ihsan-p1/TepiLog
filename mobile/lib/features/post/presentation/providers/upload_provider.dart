@@ -44,20 +44,26 @@ class UploadNotifier extends Notifier<UploadState> {
 
   PostRepository get _postRepo => PostRepository(ref.read(dioProvider));
 
+  /// The date of the photo picked last; null when it has none.
+  Future<DateTime?> _exifRead = Future.value();
+
   void setImage(File image) {
     state = UploadState(
       status: UploadStatus.extractingExif,
       selectedImage: image,
     );
-    _extractExif(image);
+    _exifRead = _extractExif(image);
   }
 
-  Future<void> _extractExif(File image) async {
+  Future<DateTime?> _extractExif(File image) async {
     final exifDate = await _postRepo.extractExifDate(image);
+    // Another photo was picked while this one was being read.
+    if (state.selectedImage != image) return exifDate;
     state = state.copyWith(
-      status: UploadStatus.idle,
+      status: state.status == UploadStatus.extractingExif ? UploadStatus.idle : state.status,
       exifDate: exifDate,
     );
+    return exifDate;
   }
 
   Future<void> upload({
@@ -66,17 +72,20 @@ class UploadNotifier extends Notifier<UploadState> {
     String? caption,
     String? locationName,
   }) async {
-    if (state.selectedImage == null) return;
+    final photo = state.selectedImage;
+    if (photo == null) return;
 
     state = state.copyWith(status: UploadStatus.uploading, error: null);
 
     try {
+      // A fast tap would otherwise send the photo as undated.
+      final takenAt = await _exifRead;
       final post = await _postRepo.createPost(
-        photo: state.selectedImage!,
+        photo: photo,
         latitude: latitude,
         longitude: longitude,
         caption: caption,
-        takenAt: state.exifDate,
+        takenAt: takenAt,
         locationName: locationName,
       );
 

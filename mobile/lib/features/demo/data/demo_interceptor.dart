@@ -121,7 +121,7 @@ class DemoInterceptor extends Interceptor {
       latitude: lat,
       longitude: lng,
       caption: fields['caption'],
-      takenAt: DateTime.tryParse(fields['taken_at'] ?? '') ?? DateTime.now(),
+      takenAt: DateTime.tryParse(fields['taken_at'] ?? ''),
       locationName: fields['location_name'],
     );
     return (status: 201, body: post);

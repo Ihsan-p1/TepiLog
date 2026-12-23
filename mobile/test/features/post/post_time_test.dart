@@ -1,10 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
 
-Map<String, dynamic> _postJson(String takenAt) => {
+Map<String, dynamic> _postJson(String? takenAt) => {
       'id': 'p1',
       'media_url': 'asset:assets/demo/prau/prau-01.jpg',
       'media_type': 'photo',
@@ -19,8 +20,8 @@ void main() {
   test('taken_at from the API is shown in local time', () {
     final post = PostModel.fromJson(_postJson('2025-05-27T22:43:36.000Z'));
 
-    expect(post.takenAt.isUtc, isFalse);
-    expect(post.takenAt.isAtSameMomentAs(DateTime.utc(2025, 5, 27, 22, 43, 36)),
+    expect(post.takenAt!.isUtc, isFalse);
+    expect(post.takenAt!.isAtSameMomentAs(DateTime.utc(2025, 5, 27, 22, 43, 36)),
         isTrue);
   });
 
@@ -45,5 +46,51 @@ void main() {
     expect(sent, endsWith('Z'));
     expect(DateTime.parse(sent!).isAtSameMomentAs(takenAt), isTrue);
     dir.deleteSync(recursive: true);
+  });
+
+  test('a post without taken_at has no capture date', () {
+    expect(PostModel.fromJson(_postJson(null)).takenAt, isNull);
+  });
+
+  test('upload leaves taken_at out when the photo has no date', () async {
+    final dir = Directory.systemTemp.createTempSync('tepilog_post_');
+    final photo = File('${dir.path}/a.jpg')..writeAsBytesSync([1, 2, 3]);
+    late Iterable<String> sent;
+    final dio = Dio()
+      ..interceptors.add(InterceptorsWrapper(onRequest: (o, h) {
+        sent = (o.data as FormData).fields.map((f) => f.key);
+        h.reject(DioException(requestOptions: o));
+      }));
+
+    await expectLater(
+      PostRepository(dio).createPost(photo: photo, latitude: -7.1867, longitude: 109.9228),
+      throwsA(isA<DioException>()),
+    );
+
+    expect(sent, contains('latitude'));
+    expect(sent, isNot(contains('taken_at')));
+    dir.deleteSync(recursive: true);
+  });
+
+  group('extractExifDate', () {
+    final repo = PostRepository(Dio());
+    final dated = File('assets/demo/prau/prau-01.jpg');
+
+    test('reads DateTimeOriginal', () async {
+      expect(await repo.extractExifDate(dated), DateTime(2025, 5, 28, 5, 15, 5));
+    });
+
+    test('treats the all-zero date of an unset camera clock as no date', () async {
+      final dir = Directory.systemTemp.createTempSync('tepilog_exif_');
+      // Latin-1 keeps every byte, so only the date text changes.
+      final bytes = latin1.decode(dated.readAsBytesSync());
+      expect(bytes, contains('2025:05:28 05:15:05'));
+      final unset = File('${dir.path}/a.jpg')
+        ..writeAsBytesSync(
+            latin1.encode(bytes.replaceAll('2025:05:28 05:15:05', '0000:00:00 00:00:00')));
+
+      expect(await repo.extractExifDate(unset), isNull);
+      dir.deleteSync(recursive: true);
+    });
   });
 }

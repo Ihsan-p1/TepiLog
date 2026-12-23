@@ -9,7 +9,8 @@ class PostModel {
   final String mediaUrl;
   final String mediaType;
   final String? caption;
-  final DateTime takenAt;
+  /// When the photo was taken; null when the file carries no capture date.
+  final DateTime? takenAt;
   final DateTime uploadedAt;
   final String userId;
   final String locationId;
@@ -22,7 +23,7 @@ class PostModel {
     required this.mediaUrl,
     required this.mediaType,
     this.caption,
-    required this.takenAt,
+    this.takenAt,
     required this.uploadedAt,
     required this.userId,
     required this.locationId,
@@ -37,7 +38,7 @@ class PostModel {
       mediaUrl: json['media_url'],
       mediaType: json['media_type'],
       caption: json['caption'],
-      takenAt: DateTime.parse(json['taken_at']).toLocal(),
+      takenAt: DateTime.tryParse(json['taken_at'] ?? '')?.toLocal(),
       uploadedAt: DateTime.parse(json['uploaded_at']),
       userId: json['user_id'],
       locationId: json['location_id'],
@@ -46,6 +47,16 @@ class PostModel {
       commentCount: json['_count']?['comments'] ?? 0,
     );
   }
+
+  /// Sorts by capture time, undated photos last in both directions. The id
+  /// settles ties the way the API does.
+  static int Function(PostModel, PostModel) byCapture({required bool newestFirst}) => (a, b) {
+        final (ta, tb) = (a.takenAt, b.takenAt);
+        if ((ta == null) != (tb == null)) return ta == null ? 1 : -1;
+        final byTime = ta == null ? 0 : ta.compareTo(tb!);
+        final order = byTime != 0 ? byTime : a.id.compareTo(b.id);
+        return newestFirst ? -order : order;
+      };
 }
 
 class PostUser {
@@ -87,7 +98,7 @@ class PostRepository {
 
   PostRepository(this._dio);
 
-  /// Extract EXIF DateTimeOriginal from an image file
+  /// Extract EXIF DateTimeOriginal from an image file; null when it has none.
   Future<DateTime?> extractExifDate(File file) async {
     try {
       final bytes = await file.readAsBytes();
@@ -99,7 +110,10 @@ class PostRepository {
         final parts = dateStr.split(' ');
         if (parts.length == 2) {
           final datePart = parts[0].replaceAll(':', '-');
-          return DateTime.tryParse('$datePart ${parts[1]}');
+          final date = DateTime.tryParse('$datePart ${parts[1]}');
+          // A camera whose clock was never set writes 0000:00:00, which Dart
+          // reads as a day in the year -1.
+          return date != null && date.year > 0 ? date : null;
         }
       }
     } catch (e) {
@@ -124,7 +138,7 @@ class PostRepository {
       'caption': ?caption,
       // UTC with a Z: the backend's `new Date()` reads a zoneless string in
       // the server's own time zone.
-      'taken_at': (takenAt ?? DateTime.now()).toUtc().toIso8601String(),
+      'taken_at': ?takenAt?.toUtc().toIso8601String(),
       'location_name': ?locationName,
     });
 

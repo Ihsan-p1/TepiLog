@@ -21,6 +21,8 @@ class _Picked extends UploadNotifier {
 
   @override
   UploadState build() => UploadState(selectedImage: photo);
+
+  void show(UploadState next) => state = next;
 }
 
 class _FixedDemoMode extends DemoModeNotifier {
@@ -57,6 +59,44 @@ void main() {
     await tester.tap(find.text('Lanjut'));
     await tester.pump(const Duration(seconds: 1));
   }
+
+  testWidgets('every step says when the photo has no date', (tester) async {
+    await pumpLocationStep(tester);
+    expect(find.text('Tanggal tidak diketahui'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Prau');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Gunung Prau'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('publish'), findsOneWidget);
+    expect(find.text('Tanggal tidak diketahui'), findsOneWidget);
+  });
+
+  testWidgets('replacing the photo drops the date of the old one', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        uploadProvider.overrideWith(() => _Picked(photo)),
+        dioProvider.overrideWithValue(dio),
+        demoModeProvider.overrideWith(() => _FixedDemoMode(false)),
+      ],
+      child: const MaterialApp(home: UploadScreen()),
+    ));
+    final notifier = ProviderScope.containerOf(tester.element(find.byType(UploadScreen)))
+        .read(uploadProvider.notifier) as _Picked;
+
+    notifier.show(UploadState(selectedImage: photo, exifDate: DateTime(2019, 8, 17)));
+    await tester.pump();
+    expect(find.textContaining('17 Agu 2019'), findsOneWidget);
+
+    notifier.show(UploadState(selectedImage: photo));
+    await tester.pump();
+    expect(find.text('Tanggal tidak diketahui'), findsOneWidget);
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('2019'), findsNothing);
+  });
 
   testWidgets('tag map opens at Prau in demo mode', (tester) async {
     await pumpLocationStep(tester, demo: true);

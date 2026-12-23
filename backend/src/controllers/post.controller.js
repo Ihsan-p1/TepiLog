@@ -53,7 +53,7 @@ const createPost = async (req, res, next) => {
         media_url: url,
         media_type: req.file.mimetype.startsWith('image/') ? 'photo' : 'video',
         caption: caption || null,
-        taken_at: taken_at ? new Date(taken_at) : new Date(),
+        taken_at: taken_at ? new Date(taken_at) : null,
       },
       include: {
         user: { select: { id: true, username: true, avatar_url: true } },
@@ -76,6 +76,15 @@ const createPost = async (req, res, next) => {
 };
 
 /**
+ * Syarat "setelah foto ini" untuk urutan feed: tanggal terbaru dulu, tanpa tanggal di akhir.
+ * Ditulis sendiri karena `cursor` Prisma pada kolom nullable membaca semua baris tanpa LIMIT.
+ */
+const afterPost = ({ id, taken_at }) =>
+  taken_at
+    ? { OR: [{ taken_at: { lt: taken_at } }, { taken_at, id: { lt: id } }, { taken_at: null }] }
+    : { taken_at: null, id: { lt: id } };
+
+/**
  * GET /api/posts?location_id=&cursor=&limit=
  * Feed per lokasi, cursor pagination (terbaru dulu)
  */
@@ -88,16 +97,24 @@ const getPostsByLocation = async (req, res, next) => {
     }
 
     const take = parseInt(limit);
-    const where = { location_id };
+    let where = { location_id };
+
+    if (cursor) {
+      const last = await prisma.post.findUnique({
+        where: { id: cursor },
+        select: { id: true, taken_at: true, location_id: true },
+      });
+      if (last?.location_id !== location_id) {
+        return res.json({ data: [], nextCursor: null, hasMore: false });
+      }
+      where = { location_id, ...afterPost(last) };
+    }
 
     const posts = await prisma.post.findMany({
       where,
       take: take + 1, // ambil 1 lebih untuk cek hasMore
-      ...(cursor && {
-        cursor: { id: cursor },
-        skip: 1,
-      }),
-      orderBy: { taken_at: 'desc' },
+      // Foto tanpa tanggal di akhir; id membuat urutan tetap antar halaman.
+      orderBy: [{ taken_at: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
       include: {
         user: { select: { id: true, username: true, avatar_url: true } },
         _count: { select: { comments: true } },

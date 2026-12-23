@@ -210,6 +210,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
         ref.watch(photoSchemeProvider((c.posts.first.mediaUrl, theme.brightness))).value?.primary ??
             scheme.onSurface,
     ];
+    final years = _chapters.map((c) => c.year).nonNulls;
     final postCount = _chapters.fold(0, (n, c) => n + c.posts.length);
     final bottom = MediaQuery.of(context).padding.bottom + 32;
     _barHeight = YearBar.heightOf(context);
@@ -243,8 +244,8 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
                         Text(
                           fotoSpan(
                             postCount,
-                            _chapters.lastOrNull?.year,
-                            _chapters.firstOrNull?.year,
+                            years.lastOrNull,
+                            years.firstOrNull,
                           ),
                           style: theme.textTheme.bodySmall,
                         ),

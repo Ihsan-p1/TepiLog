@@ -58,14 +58,14 @@ model Post {
   media_url   String
   media_type  String   @db.VarChar(10)
   caption     String?
-  taken_at    DateTime
+  taken_at    DateTime?
   uploaded_at DateTime @default(now())
 
   user     User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
   location Location @relation(fields: [location_id], references: [id], onDelete: Cascade)
   comments Comment[]
 
-  @@index([location_id, taken_at(sort: Desc)], name: "idx_posts_location_taken")
+  @@index([location_id, taken_at(sort: Desc), id(sort: Desc)], name: "idx_posts_location_taken")
   @@map("posts")
 }
 

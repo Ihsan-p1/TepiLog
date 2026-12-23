@@ -63,11 +63,12 @@ class DemoStore {
   List<Map<String, dynamic>> locations() => _read('locations').map((loc) {
         final posts = _read('posts').where((p) => p['location_id'] == loc['id']).toList()
           ..sort(_byTakenAtDesc);
+        final dates = posts.map((p) => p['taken_at']).nonNulls;
         return {
           ..._withPostCount(loc),
           'cover_url': posts.firstOrNull?['media_url'],
-          'first_taken_at': posts.lastOrNull?['taken_at'],
-          'last_taken_at': posts.firstOrNull?['taken_at'],
+          'first_taken_at': dates.lastOrNull,
+          'last_taken_at': dates.firstOrNull,
         };
       }).toList();
 
@@ -128,7 +129,7 @@ class DemoStore {
     required double latitude,
     required double longitude,
     String? caption,
-    required DateTime takenAt,
+    DateTime? takenAt,
     String? locationName,
   }) async {
     final locationId = await _findOrCreateLocation(latitude, longitude, locationName);
@@ -146,7 +147,7 @@ class DemoStore {
       'media_url': 'file:${file.path}',
       'media_type': 'photo',
       'caption': (caption == null || caption.isEmpty) ? null : caption,
-      'taken_at': takenAt.toUtc().toIso8601String(),
+      'taken_at': takenAt?.toUtc().toIso8601String(),
       'uploaded_at': DateTime.now().toUtc().toIso8601String(),
     };
     await _write('posts', [..._read('posts'), row]);
@@ -306,8 +307,13 @@ class DemoStore {
     return {'id': l['id'], 'name': l['name'], 'latitude': l['latitude'], 'longitude': l['longitude']};
   }
 
-  static int _byTakenAtDesc(Map<String, dynamic> a, Map<String, dynamic> b) =>
-      DateTime.parse(b['taken_at'] as String).compareTo(DateTime.parse(a['taken_at'] as String));
+  /// Same order as the backend's feed: newest first, undated last, ties by id.
+  static int _byTakenAtDesc(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final (ta, tb) = (a['taken_at'] as String?, b['taken_at'] as String?);
+    if ((ta == null) != (tb == null)) return ta == null ? 1 : -1;
+    final byTime = ta == null ? 0 : DateTime.parse(tb!).compareTo(DateTime.parse(ta));
+    return byTime != 0 ? byTime : (b['id'] as String).compareTo(a['id'] as String);
+  }
 
   Map<String, dynamic>? _find(String key, String id) {
     for (final row in _read(key)) {

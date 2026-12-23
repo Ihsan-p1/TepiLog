@@ -28,4 +28,16 @@ const validatePassword = (password) => {
   return null;
 };
 
-module.exports = { validateEmail, validatePassword };
+/**
+ * Coordinates from query string or form fields. parseFloat alone would take
+ * '12abc'.
+ * @returns {{lat: number, lng: number}|null} null if missing, not a number, or off the globe
+ */
+const parseCoordinates = (lat, lng) => {
+  if (![lat, lng].every((v) => typeof v === 'string' && v.trim() !== '')) return null;
+  const point = { lat: Number(lat), lng: Number(lng) };
+  // NaN fails both comparisons.
+  return Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? point : null;
+};
+
+module.exports = { validateEmail, validatePassword, parseCoordinates };

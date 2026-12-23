@@ -1,4 +1,27 @@
+const { Prisma } = require('@prisma/client');
 const prisma = require('../config/db');
+
+/**
+ * Kolom dan join untuk daftar tempat (alias tabel `l`): sampul = foto terbaru
+ * (taken_at), first/last_taken_at = rentang tahun. Foto tanpa tanggal hanya
+ * jadi sampul kalau tidak ada foto bertanggal.
+ */
+const placeColumns = Prisma.sql`
+  l.id, l.name, l.latitude, l.longitude, l.post_count, l.created_at,
+  cover.media_url AS cover_url, span.first_taken_at, span.last_taken_at`;
+
+const placeJoins = Prisma.sql`
+  LEFT JOIN LATERAL (
+    SELECT p.media_url FROM posts p
+    WHERE p.location_id = l.id
+    ORDER BY p.taken_at DESC NULLS LAST, p.id DESC
+    LIMIT 1
+  ) cover ON true
+  LEFT JOIN LATERAL (
+    SELECT MIN(p.taken_at) AS first_taken_at, MAX(p.taken_at) AS last_taken_at
+    FROM posts p
+    WHERE p.location_id = l.id
+  ) span ON true`;
 
 /**
  * Mencari lokasi terdekat dalam radius tertentu
@@ -75,6 +98,8 @@ const findOrCreateLocation = async (lat, lng, name = 'Lokasi Baru') =>
   });
 
 module.exports = {
+  placeColumns,
+  placeJoins,
   findNearbyLocation,
   getLocationById,
   findOrCreateLocation

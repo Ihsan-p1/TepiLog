@@ -1,6 +1,7 @@
 const prisma = require('../config/db');
 const { uploadToCloudinary, deleteFromCloudinary } = require('../services/cloudinary.service');
 const { findOrCreateLocation } = require('../services/geo.service');
+const { parseCoordinates } = require('../utils/validators');
 
 /**
  * POST /api/posts
@@ -9,7 +10,6 @@ const { findOrCreateLocation } = require('../services/geo.service');
 const createPost = async (req, res, next) => {
   try {
     console.log('--- Post Creation Started ---');
-    console.log('Body:', req.body);
     console.log('File:', req.file ? { mimetype: req.file.mimetype, size: req.file.size } : 'No file');
 
     if (!req.file) {
@@ -18,8 +18,17 @@ const createPost = async (req, res, next) => {
 
     const { latitude, longitude, caption, taken_at, location_name } = req.body;
 
-    if (!latitude || !longitude) {
+    // Semua diperiksa sebelum upload, supaya tidak ada foto yatim di Cloudinary.
+    const point = parseCoordinates(latitude, longitude);
+    if (!point) {
       return res.status(400).json({ error: 'Koordinat (latitude, longitude) wajib diisi' });
+    }
+    const takenAt = taken_at ? new Date(taken_at) : null;
+    if (takenAt && Number.isNaN(takenAt.getTime())) {
+      return res.status(400).json({ error: 'Tanggal foto tidak valid' });
+    }
+    if (location_name && location_name.length > 255) {
+      return res.status(400).json({ error: 'Nama tempat maksimal 255 karakter' });
     }
 
     // 1. Upload ke Cloudinary
@@ -30,16 +39,15 @@ const createPost = async (req, res, next) => {
       console.log('Cloudinary Success:', uploadResult.url);
     } catch (cloudinaryErr) {
       console.error('Cloudinary Error:', cloudinaryErr);
-      return res.status(500).json({ error: 'Gagal mengupload ke Cloudinary: ' + cloudinaryErr.message });
+      return res.status(500).json({ error: 'Gagal mengupload foto, coba lagi' });
     }
 
     const { url, public_id } = uploadResult;
 
     // 2. Find or create lokasi
-    console.log('Finding/Creating Location for:', latitude, longitude);
     const location = await findOrCreateLocation(
-      parseFloat(latitude),
-      parseFloat(longitude),
+      point.lat,
+      point.lng,
       location_name || 'Lokasi Baru'
     );
     console.log('Location ID:', location.id);
@@ -53,7 +61,7 @@ const createPost = async (req, res, next) => {
         media_url: url,
         media_type: req.file.mimetype.startsWith('image/') ? 'photo' : 'video',
         caption: caption || null,
-        taken_at: taken_at ? new Date(taken_at) : null,
+        taken_at: takenAt,
       },
       include: {
         user: { select: { id: true, username: true, avatar_url: true } },
@@ -90,13 +98,14 @@ const afterPost = ({ id, taken_at }) =>
  */
 const getPostsByLocation = async (req, res, next) => {
   try {
-    const { location_id, cursor, limit = '20' } = req.query;
+    const { location_id, cursor, limit } = req.query;
 
     if (!location_id) {
       return res.status(400).json({ error: 'location_id wajib diisi' });
     }
 
-    const take = parseInt(limit);
+    const asked = Number.parseInt(limit, 10);
+    const take = Number.isNaN(asked) ? 20 : Math.min(Math.max(asked, 1), 100);
     let where = { location_id };
 
     if (cursor) {

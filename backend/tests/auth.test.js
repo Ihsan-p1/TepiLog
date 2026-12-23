@@ -148,7 +148,42 @@ describeDb('Auth API (integration)', () => {
     });
   });
 
+  it('dua refresh bersamaan dengan token yang sama dianggap reuse', async () => {
+    const { res: reg } = await registerUser();
+    const send = () =>
+      request(app).post('/api/auth/refresh').send({ refreshToken: reg.body.refreshToken });
+
+    const replies = await Promise.all([send(), send()]);
+
+    expect(replies.map((r) => r.status).sort()).toEqual([200, 401]);
+    const winner = replies.find((r) => r.status === 200);
+    const next = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken: winner.body.refreshToken });
+    expect(next.status).toBe(401);
+  });
+
   describe('POST /logout', () => {
+    it('cukup dengan refresh token, dan hanya mengakhiri sesi itu', async () => {
+      const { res: reg, body } = await registerUser();
+      const other = await request(app)
+        .post('/api/auth/login')
+        .send({ email: body.email, password: body.password });
+
+      const out = await request(app)
+        .post('/api/auth/logout')
+        .send({ refreshToken: reg.body.refreshToken });
+      expect(out.status).toBe(200);
+
+      const again = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: other.body.refreshToken });
+      expect(again.status).toBe(200);
+      const rows = await prisma.refreshToken.findMany({ where: { user_id: reg.body.user.id } });
+      const ended = rows.find((r) => r.id === jwt.decode(reg.body.refreshToken).jti);
+      expect(ended.revoked_at).not.toBeNull();
+    });
+
     it('mencabut satu token; refresh setelahnya gagal 401', async () => {
       const { res: reg } = await registerUser();
       const { accessToken, refreshToken } = reg.body;

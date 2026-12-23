@@ -20,7 +20,7 @@ const userPublicFields = {
  * agar bisa dicabut/dirotasi. Refresh token membawa `jti` yang menjadi
  * primary key baris di tabel refresh_tokens.
  */
-const issueTokens = async (user) => {
+const issueTokens = async (user, db = prisma) => {
   const accessToken = jwt.sign(
     { id: user.id, email: user.email },
     process.env.JWT_SECRET,
@@ -35,7 +35,7 @@ const issueTokens = async (user) => {
   );
 
   const { exp } = jwt.decode(refreshToken);
-  await prisma.refreshToken.create({
+  await db.refreshToken.create({
     data: {
       id: jti,
       user_id: user.id,
@@ -156,15 +156,6 @@ const refresh = async (req, res, next) => {
       return res.status(401).json({ error: 'Refresh token tidak valid' });
     }
 
-    // Reuse dari token yang sudah dicabut → indikasi pencurian. Cabut semua.
-    if (stored.revoked_at) {
-      await prisma.refreshToken.updateMany({
-        where: { user_id: stored.user_id, revoked_at: null },
-        data: { revoked_at: new Date() },
-      });
-      return res.status(401).json({ error: 'Refresh token sudah tidak berlaku' });
-    }
-
     const user = await prisma.user.findUnique({
       where: { id: stored.user_id },
       select: userPublicFields,
@@ -173,13 +164,27 @@ const refresh = async (req, res, next) => {
       return res.status(401).json({ error: 'User tidak ditemukan' });
     }
 
-    // Rotasi: cabut token lama lalu terbitkan pasangan token baru.
-    await prisma.refreshToken.update({
-      where: { id: stored.id },
-      data: { revoked_at: new Date() },
+    // Rotasi: cabut token lama lalu terbitkan pasangan baru dalam satu
+    // transaksi. Dua permintaan bersamaan dengan token yang sama: yang kedua
+    // menunggu kunci baris, lalu mendapat count 0.
+    const tokens = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.refreshToken.updateMany({
+        where: { id: stored.id, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+      return claimed.count === 1 ? issueTokens(user, tx) : null;
     });
 
-    const tokens = await issueTokens(user);
+    // Reuse dari token yang sudah dicabut → indikasi pencurian. Cabut semua.
+    if (!tokens) {
+      console.warn(JSON.stringify({ event: 'refresh_token_reuse', user_id: stored.user_id, jti: stored.id }));
+      await prisma.refreshToken.updateMany({
+        where: { user_id: stored.user_id, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+      return res.status(401).json({ error: 'Refresh token sudah tidak berlaku' });
+    }
+
     res.json(tokens);
   } catch (error) {
     next(error);
@@ -187,7 +192,9 @@ const refresh = async (req, res, next) => {
 };
 
 /**
- * POST /api/auth/logout  (butuh access token)
+ * POST /api/auth/logout
+ * Refresh token yang sah sudah membuktikan sesinya, jadi access token yang
+ * kedaluwarsa tidak menghalangi keluar.
  * Mencabut refresh token tertentu. Kirim { all: true } untuk mencabut
  * seluruh sesi user (logout dari semua perangkat).
  */
@@ -217,8 +224,7 @@ const logout = async (req, res, next) => {
 
     if (decoded.jti) {
       await prisma.refreshToken.updateMany({
-        // Hanya boleh mencabut token milik sendiri.
-        where: { id: decoded.jti, user_id: req.user.id, revoked_at: null },
+        where: { id: decoded.jti, token_hash: hashToken(refreshToken), revoked_at: null },
         data: { revoked_at: new Date() },
       });
     }

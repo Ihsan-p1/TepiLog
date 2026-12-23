@@ -1,44 +1,39 @@
 const geoService = require('../services/geo.service');
 const prisma = require('../config/db');
+const { parseCoordinates } = require('../utils/validators');
+
+const MAX_RADIUS_METER = 50000; // 50km radius as per TDD
 
 // GET /api/locations?lat=&lng=&radius=
 const getNearbyLocations = async (req, res, next) => {
   try {
-    const { lat, lng, radius } = req.query;
-
-    if (!lat || !lng) {
+    const point = parseCoordinates(req.query.lat, req.query.lng);
+    if (!point) {
       return res.status(400).json({ error: 'Latitude dan Longitude wajib diisi' });
     }
+    const { lat, lng } = point;
 
-    const radiusMeter = parseFloat(radius) || 5000; // default 5km
+    const radius = req.query.radius === undefined ? 5000 : Number(req.query.radius); // default 5km
+    if (!(radius > 0)) {
+      return res.status(400).json({ error: 'Radius tidak valid' });
+    }
+    const radiusMeter = Math.min(radius, MAX_RADIUS_METER);
 
-    // Menggunakan raw SQL via service untuk pencarian radius PostGIS.
-    // cover_url = foto terbaru (taken_at) untuk pin peta; first/last_taken_at = rentang tahun.
-    // Foto tanpa tanggal hanya jadi sampul kalau tidak ada foto bertanggal.
+    // Pencarian radius PostGIS. 50 tempat terdekat dipilih dulu, baru dicari
+    // sampul dan rentang tahunnya.
     const locations = await prisma.$queryRaw`
-      SELECT l.id, l.name, l.latitude, l.longitude, l.post_count,
-             ST_Distance(l.coordinates, ST_MakePoint(${parseFloat(lng)}, ${parseFloat(lat)})::geography) as distance,
-             cover.media_url AS cover_url,
-             span.first_taken_at, span.last_taken_at
-      FROM locations l
-      LEFT JOIN LATERAL (
-        SELECT p.media_url FROM posts p
-        WHERE p.location_id = l.id
-        ORDER BY p.taken_at DESC NULLS LAST, p.id DESC
-        LIMIT 1
-      ) cover ON true
-      LEFT JOIN LATERAL (
-        SELECT MIN(p.taken_at) AS first_taken_at, MAX(p.taken_at) AS last_taken_at
-        FROM posts p
-        WHERE p.location_id = l.id
-      ) span ON true
-      WHERE ST_DWithin(
-        l.coordinates,
-        ST_MakePoint(${parseFloat(lng)}, ${parseFloat(lat)})::geography,
-        ${radiusMeter}
+      WITH near AS (
+        SELECT l.id, ST_Distance(l.coordinates, ST_MakePoint(${lng}, ${lat})::geography) AS distance
+        FROM locations l
+        WHERE ST_DWithin(l.coordinates, ST_MakePoint(${lng}, ${lat})::geography, ${radiusMeter})
+        ORDER BY distance ASC, l.id
+        LIMIT 50
       )
-      ORDER BY distance ASC
-      LIMIT 50;
+      SELECT ${geoService.placeColumns}, near.distance
+      FROM near
+      JOIN locations l ON l.id = near.id
+      ${geoService.placeJoins}
+      ORDER BY near.distance ASC, l.id;
     `;
 
     res.json(locations);
@@ -66,19 +61,38 @@ const getLocationDetail = async (req, res, next) => {
 // GET /api/locations/trending?lat=&lng=
 const getTrendingLocations = async (req, res, next) => {
   try {
-    const { lat, lng } = req.query;
-    const radiusMeter = 50000; // 50km radius as per TDD
+    const point = parseCoordinates(req.query.lat, req.query.lng);
+    if (!point) {
+      return res.status(400).json({ error: 'Latitude dan Longitude wajib diisi' });
+    }
+    const { lat, lng } = point;
 
-    // Query trending: upload terbanyak dalam 7 hari terakhir, radius 50km
+    // Foto baru terbanyak dalam 7 hari terakhir, lalu foto terbanyak. Tempat
+    // tanpa foto baru tetap ikut (recent_posts = 0), supaya daftar tidak kosong
+    // saat minggu sepi. Peringkat dihitung dulu; sampul dan rentang tahun hanya
+    // dicari untuk 20 tempat yang terpilih.
+    // ::int karena COUNT adalah bigint, dan JSON.stringify melempar error untuk
+    // BigInt. uploaded_at disimpan UTC tanpa zona waktu.
     const locations = await prisma.$queryRaw`
-      SELECT l.*, COUNT(p.id) as recent_posts
-      FROM locations l
-      JOIN posts p ON p.location_id = l.id
-      WHERE ST_DWithin(l.coordinates, ST_MakePoint(${parseFloat(lng)}, ${parseFloat(lat)})::geography, ${radiusMeter})
-      AND p.uploaded_at > NOW() - INTERVAL '7 days'
-      GROUP BY l.id
-      ORDER BY recent_posts DESC
-      LIMIT 20;
+      WITH ranked AS (
+        SELECT l.id, recent.total AS recent_posts,
+               ST_Distance(l.coordinates, ST_MakePoint(${lng}, ${lat})::geography) AS distance
+        FROM locations l
+        LEFT JOIN LATERAL (
+          SELECT COUNT(*)::int AS total FROM posts p
+          WHERE p.location_id = l.id
+          AND p.uploaded_at > (NOW() AT TIME ZONE 'UTC') - INTERVAL '7 days'
+        ) recent ON true
+        WHERE ST_DWithin(l.coordinates, ST_MakePoint(${lng}, ${lat})::geography, ${MAX_RADIUS_METER})
+        AND EXISTS (SELECT 1 FROM posts p WHERE p.location_id = l.id)
+        ORDER BY recent.total DESC, l.post_count DESC, distance ASC, l.id
+        LIMIT 20
+      )
+      SELECT ${geoService.placeColumns}, ranked.distance, ranked.recent_posts
+      FROM ranked
+      JOIN locations l ON l.id = ranked.id
+      ${geoService.placeJoins}
+      ORDER BY ranked.recent_posts DESC, l.post_count DESC, ranked.distance ASC, l.id;
     `;
 
     res.json(locations);
@@ -91,7 +105,8 @@ const getTrendingLocations = async (req, res, next) => {
 const searchLocations = async (req, res, next) => {
   try {
     const { q } = req.query;
-    if (!q || q.length < 2) return res.json([]);
+    // ?q=a&q=b menjadi array.
+    if (typeof q !== 'string' || q.length < 2) return res.json([]);
 
     const locations = await prisma.location.findMany({
       where: {

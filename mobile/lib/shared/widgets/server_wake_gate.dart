@@ -22,7 +22,7 @@ class ServerWakeGate extends ConsumerWidget {
       ServerStatus.waking => PhotoBackdrop(
           asset: PhotoBackdrop.dawn,
           children: [
-            const _Title('Server sedang bangun'),
+            const _Title('Menyambungkan ke server'),
             _Waiting(since: ref.read(serverStatusProvider.notifier).waitedBefore),
             const SizedBox(height: 22),
             FilledButton(

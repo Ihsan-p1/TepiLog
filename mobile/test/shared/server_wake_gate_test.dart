@@ -28,7 +28,7 @@ class _NoTokens extends TokenStorage {
   Future<void> clear() async {}
 }
 
-const _wakeText = 'Server sedang bangun';
+const _wakeText = 'Menyambungkan ke server';
 const _appText = 'app';
 // Covers both a timeout and an instant refusal, so it names no duration.
 const _failText = 'Server tidak bisa dihubungi';

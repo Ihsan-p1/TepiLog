@@ -121,6 +121,10 @@ void main() {
         localizeError('Pesan server baru yang belum dikenal.', id),
         'Pesan server baru yang belum dikenal.',
       );
+      expect(localizePlaceName('seed-loc-prau', 'Gunung Prau', en), 'Mount Prau');
+      expect(localizePlaceName('seed-loc-prau', 'Gunung Prau', id), 'Gunung Prau');
+      expect(localizePlaceName('custom-1', 'Gunung Prau', en), 'Gunung Prau');
+      expect(localizePlaceName('custom-1', null, en), 'Unnamed place');
     });
   });
 
@@ -172,14 +176,19 @@ void main() {
     final postJson = {
       'id': 'p1',
       'user_id': 'u1',
-      'location_id': 'l1',
+      'location_id': 'seed-loc-prau',
       'media_url': 'asset:assets/demo/prau/prau-01.jpg',
       'media_type': 'photo',
       'caption': null,
       'taken_at': '2025-05-28T01:34:00.000Z',
       'uploaded_at': '2025-06-01T00:00:00.000Z',
       'user': {'id': 'u1', 'username': 'tomorrow'},
-      'location': {'id': 'l1', 'name': 'Gunung Prau', 'latitude': -7.1867, 'longitude': 109.9228},
+      'location': {
+        'id': 'seed-loc-prau',
+        'name': 'Gunung Prau',
+        'latitude': -7.1867,
+        'longitude': 109.9228,
+      },
     };
     final dio = Dio()
       ..interceptors.add(
@@ -215,6 +224,7 @@ void main() {
 
     expect(find.textContaining('Taken 28 May 2025 at'), findsOneWidget);
     expect(find.textContaining('uploaded 1 Jun 2025'), findsOneWidget);
+    expect(find.text('Mount Prau'), findsOneWidget);
     expect(find.text('No comments yet. Write the first one below.'), findsOneWidget);
     expect(find.text('Write a comment…'), findsOneWidget);
   });

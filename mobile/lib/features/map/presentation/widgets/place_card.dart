@@ -56,7 +56,7 @@ class PlaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final text = Theme.of(context).textTheme;
-    final name = location.name ?? l10n.unnamedPlace;
+    final name = localizePlaceName(location.id, location.name, l10n);
     final line = this.line ?? placeLine(location, l10n);
     final radius = BorderRadius.circular(24);
 

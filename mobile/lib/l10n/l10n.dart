@@ -41,6 +41,16 @@ String shortMonth(int month, AppLocalizations l10n) =>
 String fullMonth(int month, AppLocalizations l10n) =>
     (l10n.localeName.startsWith('id') ? _fullMonthsId : _fullMonthsEn)[month - 1];
 
+/// Localizes built-in demo place names into the active locale while leaving
+/// user-created place names untouched.
+String localizePlaceName(String? id, String? name, AppLocalizations l10n) {
+  if (name == null) return l10n.unnamedPlace;
+  if (!l10n.localeName.startsWith('id') && id == 'seed-loc-prau') {
+    return 'Mount Prau';
+  }
+  return name;
+}
+
 /// Translates error messages produced outside a BuildContext (providers,
 /// Dio helpers, or Indonesian backend errors) into the active locale.
 String localizeError(String message, AppLocalizations l10n) {

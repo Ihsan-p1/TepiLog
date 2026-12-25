@@ -77,7 +77,11 @@ class TrendingScreen extends ConsumerWidget {
             // Grows with the text, so three lines of name fit at any size.
             cardHeight: 238 + 3 * (MediaQuery.textScalerOf(context).scale(24) - 24),
             line: firstLine,
-            label: l10n.rankPlaceSemantics(1, first.name ?? l10n.unnamedPlace, firstLine),
+            label: l10n.rankPlaceSemantics(
+              1,
+              localizePlaceName(first.id, first.name, l10n),
+              firstLine,
+            ),
             onOpen: () => _open(context, first),
           ),
         ),

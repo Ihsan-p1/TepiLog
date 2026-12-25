@@ -107,9 +107,11 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
     navigator
       ..popUntil((route) => route == page)
       ..pop();
-    final displayName = post.location?.name ??
-        place.existing?.name ??
-        (place.existing != null ? l10n.unnamedPlace : place.name);
+    final displayName = post.location != null
+        ? localizePlaceName(post.location!.id, post.location!.name, l10n)
+        : place.existing != null
+        ? localizePlaceName(place.existing!.id, place.existing!.name, l10n)
+        : place.name;
     messenger.showSnackBar(
       SnackBar(
         content: Text(l10n.photoAddedToPlace(displayName)),

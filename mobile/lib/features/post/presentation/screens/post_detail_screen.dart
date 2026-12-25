@@ -282,7 +282,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          _placeName!,
+                          localizePlaceName(post.locationId, _placeName, l10n),
                           style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),

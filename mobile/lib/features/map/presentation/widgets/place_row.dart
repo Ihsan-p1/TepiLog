@@ -27,7 +27,7 @@ class PlaceRow extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final name = location.name ?? l10n.unnamedPlace;
+    final name = localizePlaceName(location.id, location.name, l10n);
     final verb = action ?? l10n.openAction;
 
     return Semantics(

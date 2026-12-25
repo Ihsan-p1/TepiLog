@@ -46,13 +46,19 @@ class PlacePointSheet extends StatelessWidget {
       _ when checking => (l10n.checkingSpotTitle, l10n.checkingSpotBody),
       _ when failed => (l10n.cannotCheckSpotTitle, networkMessage(found?.error, l10n)),
       null => (l10n.newPlaceLabel, l10n.newPlacePrompt),
-      Location(:final name, :final distance) => (
-        name ?? l10n.unnamedPlace,
-        // Closer than a finger can aim.
-        (distance ?? 0) < 10
-            ? l10n.photoJoinsThisPlace
-            : l10n.spotNearExistingPlace(distance!.round(), name ?? l10n.thisPlacePronoun),
-      ),
+      Location(:final id, :final name, :final distance) => () {
+        final displayName = localizePlaceName(id, name, l10n);
+        return (
+          displayName,
+          // Closer than a finger can aim.
+          (distance ?? 0) < 10
+              ? l10n.photoJoinsThisPlace
+              : l10n.spotNearExistingPlace(
+                  distance!.round(),
+                  name == null ? l10n.thisPlacePronoun : displayName,
+                ),
+        );
+      }(),
     };
     final detail = place != null
         ? Opacity(

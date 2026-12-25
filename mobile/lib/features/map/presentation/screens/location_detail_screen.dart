@@ -248,7 +248,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
                         Semantics(
                           header: true,
                           child: Text(
-                            _location?.name ?? l10n.unnamedPlace,
+                            localizePlaceName(_location?.id, _location?.name, l10n),
                             style: theme.textTheme.displaySmall,
                           ),
                         ),

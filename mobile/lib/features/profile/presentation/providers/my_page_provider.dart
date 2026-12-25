@@ -15,7 +15,8 @@ class MyPlace {
   final List<PostModel> photos;
   final bool isUnnamed;
 
-  String nameFor(AppLocalizations l10n) => isUnnamed ? l10n.unnamedPlace : name;
+  String nameFor(AppLocalizations l10n) =>
+      isUnnamed ? l10n.unnamedPlace : localizePlaceName(id, name, l10n);
 
   /// "8 foto · 2019–2025" / "8 photos · 2019–2025"
   String get line => lineFor(defaultL10n);

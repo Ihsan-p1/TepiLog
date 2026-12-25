@@ -191,7 +191,9 @@ class PlaceField extends StatelessWidget {
     final scheme = theme.colorScheme;
     final place = this.place;
     final existing = place?.existing;
-    final placeTitle = existing != null ? (existing.name ?? l10n.unnamedPlace) : place?.name;
+    final placeTitle = existing != null
+        ? localizePlaceName(existing.id, existing.name, l10n)
+        : place?.name;
     final (title, line) = switch (place) {
       null => (l10n.choosePlaceTitle, l10n.choosePlaceSubtitle),
       PickedPlace(existing: null) => (placeTitle!, l10n.newPlaceLabel),

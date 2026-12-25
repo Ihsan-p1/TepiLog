@@ -45,7 +45,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Setiap tempat menyimpan fotonya sendiri, dari tahun ke tahun.',
+          'Setiap tempat punya ceritanya sendiri dari waktu ke waktu.',
           style: text.bodyLarge?.copyWith(color: Colors.white, height: 1.4),
         ),
         const SizedBox(height: 26),

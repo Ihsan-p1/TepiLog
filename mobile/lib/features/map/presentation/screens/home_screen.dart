@@ -20,8 +20,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   // Kept as an id and looked up in the latest list, so the card shows the
   // fresh count after an upload instead of a stale copy.
   String? _selectedId;
+  GoogleMapController? _map;
 
   static const _titleArea = 120.0;
+
+  Future<void> _reload() async {
+    double? radius;
+    final controller = _map;
+    if (controller != null) {
+      try {
+        final bounds = await controller.getVisibleRegion();
+        if (!mounted) return;
+        radius = visibleRadiusMeters(ref.read(mapProvider).cameraPosition, bounds);
+      } catch (_) {
+        // Fall back to the provider's last or default radius when the view is gone.
+      }
+    }
+    if (!mounted) return;
+    await ref.read(mapProvider.notifier).loadNearbyLocations(radius: radius);
+  }
 
   Set<Marker> _markers(List<Location> locations, Brightness brightness, double dpr) {
     final markers = <Marker>{};
@@ -57,9 +74,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _open(Location loc) {
-    context.pushNamed('location-detail', pathParameters: {'id': loc.id}).then((_) {
-      ref.read(mapProvider.notifier).loadNearbyLocations();
-    });
+    context.pushNamed('location-detail', pathParameters: {'id': loc.id}).then((_) => _reload());
   }
 
   @override
@@ -85,7 +100,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             GoogleMap(
               initialCameraPosition: CameraPosition(
                 target: mapState.cameraPosition,
-                zoom: 15,
+                zoom: kHomeMapInitialZoom,
               ),
               markers: _markers(mapState.locations, brightness, media.devicePixelRatio),
               style: brightness == Brightness.light ? kLightMapStyle : kDarkMapStyle,
@@ -94,8 +109,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 top: media.padding.top + _titleArea,
                 bottom: bottomInset + cardSpace,
               ),
-              onMapCreated: (_) => ref.read(mapProvider.notifier).loadNearbyLocations(),
-              onCameraIdle: () => ref.read(mapProvider.notifier).loadNearbyLocations(),
+              onMapCreated: (map) {
+                _map = map;
+                _reload();
+              },
+              onCameraIdle: _reload,
               onCameraMove: (position) =>
                   ref.read(mapProvider.notifier).updateCameraPosition(position.target),
               onTap: (_) => setState(() => _selectedId = null),
@@ -146,8 +164,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                           if (mapState.error != null)
                             TextButton(
-                              onPressed: () =>
-                                  ref.read(mapProvider.notifier).loadNearbyLocations(),
+                              onPressed: _reload,
                               child: const Text('Coba lagi'),
                             ),
                         ],

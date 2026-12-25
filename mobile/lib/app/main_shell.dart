@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tepilog/features/demo/presentation/demo_mode_provider.dart';
 import 'package:tepilog/features/post/data/lost_photo.dart';
 import 'package:tepilog/features/post/presentation/providers/upload_provider.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 class MainShell extends ConsumerStatefulWidget {
   final int currentIndex;
@@ -25,11 +26,11 @@ class MainShell extends ConsumerStatefulWidget {
 class _MainShellState extends ConsumerState<MainShell> {
   late final AppLifecycleListener _app;
 
-  static const _tabs = [
-    (Icons.map_outlined, Icons.map_rounded, 'Peta'),
-    (Icons.show_chart_rounded, Icons.show_chart_rounded, 'Ramai'),
-    (Icons.add_rounded, Icons.add_rounded, 'Unggah'),
-    (Icons.person_outline_rounded, Icons.person_rounded, 'Saya'),
+  List<(IconData, IconData, String)> _tabs(AppLocalizations l10n) => [
+    (Icons.map_outlined, Icons.map_rounded, l10n.navMap),
+    (Icons.show_chart_rounded, Icons.show_chart_rounded, l10n.navTrending),
+    (Icons.add_rounded, Icons.add_rounded, l10n.navUpload),
+    (Icons.person_outline_rounded, Icons.person_rounded, l10n.navProfile),
   ];
 
   @override
@@ -64,8 +65,10 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final demo = ref.watch(demoModeProvider);
     final scheme = Theme.of(context).colorScheme;
+    final tabs = _tabs(l10n);
 
     // The bar floats over the content; extendBody lets maps and photos run
     // underneath, and adds the bar's height to the body's bottom padding.
@@ -86,28 +89,46 @@ class _MainShellState extends ConsumerState<MainShell> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     child: Text(
-                      'Mode demo · data lokal · foto © Tomorrow',
+                      l10n.demoBanner,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
                     ),
                   ),
                 ),
               ),
-            _Glass(
-              radius: 30,
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final (i, (icon, activeIcon, label)) in _tabs.indexed)
-                      _Tab(
-                        icon: i == widget.currentIndex ? activeIcon : icon,
-                        label: label,
-                        selected: i == widget.currentIndex,
-                        scheme: scheme,
-                        onTap: () => widget.onTabChanged(i),
-                      ),
-                  ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.5,
+                child: _Glass(
+                  radius: 30,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final (i, (icon, activeIcon, label)) in tabs.indexed)
+                          if (i == widget.currentIndex)
+                            Flexible(
+                              fit: FlexFit.loose,
+                              child: _Tab(
+                                icon: activeIcon,
+                                label: label,
+                                selected: true,
+                                scheme: scheme,
+                                onTap: () => widget.onTabChanged(i),
+                              ),
+                            )
+                          else
+                            _Tab(
+                              icon: icon,
+                              label: label,
+                              selected: false,
+                              scheme: scheme,
+                              onTap: () => widget.onTabChanged(i),
+                            ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -200,12 +221,16 @@ class _Tab extends StatelessWidget {
               Icon(icon, size: 22, color: fg),
               if (selected) ...[
                 const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: fg,
-                        fontWeight: FontWeight.w700,
-                      ),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: fg,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
                 ),
               ],
             ],

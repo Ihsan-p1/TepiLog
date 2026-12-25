@@ -8,6 +8,7 @@ import 'package:tepilog/features/map/presentation/widgets/place_card.dart';
 import 'package:tepilog/features/map/presentation/widgets/year_chapters.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
 import 'package:tepilog/features/profile/presentation/providers/my_page_provider.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/constants/api_constants.dart';
 import 'package:tepilog/shared/providers/dio_provider.dart';
 import 'package:tepilog/shared/providers/photo_scheme_provider.dart';
@@ -99,7 +100,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Perubahan gagal disimpan. Coba lagi.')));
+          .showSnackBar(SnackBar(content: Text(context.l10n.saveChangeFailed)));
     }
   }
 
@@ -162,6 +163,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
   }
 
   Widget _topButtons() {
+    final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final style = IconButton.styleFrom(
       backgroundColor: scheme.surfaceContainer,
@@ -171,7 +173,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
     return Row(
       children: [
         IconButton(
-          tooltip: 'Kembali',
+          tooltip: l10n.back,
           style: style,
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
           onPressed: () => Navigator.of(context).maybePop(),
@@ -179,7 +181,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
         const Spacer(),
         if (!_failed)
           IconButton(
-            tooltip: _isSaved ? 'Batal simpan tempat' : 'Simpan tempat',
+            tooltip: _isSaved ? l10n.unsavePlace : l10n.savePlace,
             style: style,
             icon: Icon(_isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, size: 20),
             onPressed: _toggleSave,
@@ -189,6 +191,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
   }
 
   Widget _failure(ThemeData theme) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
@@ -198,11 +201,11 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('Tempat ini gagal dimuat.', style: theme.textTheme.titleMedium),
+                Text(l10n.placeLoadFailed, style: theme.textTheme.titleMedium),
                 const SizedBox(height: 4),
-                Text('Periksa koneksi, lalu coba lagi.', style: theme.textTheme.bodySmall),
+                Text(l10n.checkConnectionRetry, style: theme.textTheme.bodySmall),
                 const SizedBox(height: 12),
-                TextButton(onPressed: _loadData, child: const Text('Coba lagi')),
+                TextButton(onPressed: _loadData, child: Text(l10n.retry)),
               ],
             ),
           ),
@@ -212,6 +215,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
   }
 
   Widget _content(ThemeData theme) {
+    final l10n = context.l10n;
     final scheme = theme.colorScheme;
     final accents = [
       for (final c in _chapters)
@@ -244,7 +248,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
                         Semantics(
                           header: true,
                           child: Text(
-                            _location?.name ?? 'Tempat tanpa nama',
+                            localizePlaceName(_location?.id, _location?.name, l10n),
                             style: theme.textTheme.displaySmall,
                           ),
                         ),
@@ -254,6 +258,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
                             postCount,
                             years.lastOrNull,
                             years.firstOrNull,
+                            l10n,
                           ),
                           style: theme.textTheme.bodySmall,
                         ),
@@ -268,7 +273,7 @@ class _LocationDetailScreenState extends ConsumerState<LocationDetailScreen> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
-                child: Text('Belum ada foto di tempat ini.', style: theme.textTheme.bodySmall),
+                child: Text(l10n.noPhotosAtPlace, style: theme.textTheme.bodySmall),
               ),
             )
           else if (_chapters.length == 1) ...[

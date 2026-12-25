@@ -6,17 +6,19 @@ import 'package:tepilog/features/map/presentation/providers/map_provider.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_card.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_row.dart';
 import 'package:tepilog/features/trending/presentation/providers/trending_provider.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/widgets/tab_page.dart';
 
 /// "12 foto baru · 2 km". A number never leaves its unit in large text
 /// (no-break space).
-String recentLine(Location location) {
-  final photos = '${location.recentPosts} foto baru';
+String recentLine(Location location, [AppLocalizations? l10n]) {
+  final t = l10n ?? defaultL10n;
+  final photos = t.newPhotoCount(location.recentPosts);
   final meters = location.distance;
   if (meters == null) return photos;
   return meters < 1000
-      ? '$photos · kurang dari 1\u00A0km'
-      : '$photos · ${(meters / 1000).round()}\u00A0km';
+      ? t.lessThanOneKm(photos)
+      : t.distanceKm(photos, (meters / 1000).round());
 }
 
 /// The places around the map that got the most new photos this week: the
@@ -27,23 +29,24 @@ class TrendingScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final trending = ref.watch(trendingProvider);
     final area = ref.watch(mapProvider.select((s) => areaOf(s.cameraPosition)));
     // The last answer may be about the area the map has left.
     final here = trending.value?.area == area ? trending.value!.places : null;
 
     return TabPage(
-      title: 'Ramai',
+      title: l10n.trendingTitle,
       line: here == null || here.any((l) => l.recentPosts > 0)
-          ? 'Foto baru 7 hari terakhir, 50\u00A0km dari tengah peta'
+          ? l10n.trendingRecentSubtitle
           : here.isEmpty
-              ? 'Belum ada foto dalam 50\u00A0km dari tengah peta'
-              : 'Belum ada foto baru 7 hari terakhir, 50\u00A0km dari tengah peta',
+              ? l10n.trendingEmptySubtitle
+              : l10n.trendingQuietSubtitle,
       onRefresh: () => ref.refresh(trendingProvider.future),
       slivers: asyncSlivers(
         trending,
         keepOld: here != null,
-        failure: 'Daftar ini gagal dimuat.',
+        failure: l10n.listLoadFailed,
         onRetry: () => ref.invalidate(trendingProvider),
         data: (trending) {
           final busy = trending.places.where((l) => l.recentPosts > 0).toList();
@@ -62,7 +65,9 @@ class TrendingScreen extends ConsumerWidget {
       context.pushNamed('location-detail', pathParameters: {'id': location.id});
 
   List<Widget> _ranked(BuildContext context, List<Location> busy) {
+    final l10n = context.l10n;
     final first = busy.first;
+    final firstLine = recentLine(first, l10n);
     return [
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
@@ -71,8 +76,12 @@ class TrendingScreen extends ConsumerWidget {
             location: first,
             // Grows with the text, so three lines of name fit at any size.
             cardHeight: 238 + 3 * (MediaQuery.textScalerOf(context).scale(24) - 24),
-            line: recentLine(first),
-            label: 'Peringkat 1, ${first.name ?? 'Tempat tanpa nama'}, ${recentLine(first)}',
+            line: firstLine,
+            label: l10n.rankPlaceSemantics(
+              1,
+              localizePlaceName(first.id, first.name, l10n),
+              firstLine,
+            ),
             onOpen: () => _open(context, first),
           ),
         ),
@@ -84,7 +93,7 @@ class TrendingScreen extends ConsumerWidget {
           return PlaceRow(
             rank: i + 2,
             location: place,
-            line: recentLine(place),
+            line: recentLine(place, l10n),
             onOpen: () => _open(context, place),
           );
         },
@@ -93,13 +102,14 @@ class TrendingScreen extends ConsumerWidget {
   }
 
   List<Widget> _mostPhotos(BuildContext context, List<Location> places) {
+    final l10n = context.l10n;
     return [
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(20, 28, 20, 6),
         sliver: SliverToBoxAdapter(
           child: Semantics(
             header: true,
-            child: Text('Foto terbanyak di sekitar sini',
+            child: Text(l10n.mostPhotosNearby,
                 style: Theme.of(context).textTheme.titleLarge),
           ),
         ),
@@ -108,7 +118,7 @@ class TrendingScreen extends ConsumerWidget {
         itemCount: places.length,
         itemBuilder: (context, i) => PlaceRow(
           location: places[i],
-          line: placeLine(places[i]),
+          line: placeLine(places[i], l10n),
           onOpen: () => _open(context, places[i]),
         ),
       ),
@@ -116,6 +126,7 @@ class TrendingScreen extends ConsumerWidget {
   }
 
   Widget _openMap(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
@@ -124,14 +135,14 @@ class TrendingScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Geser peta untuk melihat daerah lain.',
+              l10n.panMapToExplore,
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
             OutlinedButton(
               onPressed: () => context.goNamed('home'),
-              child: const Text('Buka Peta'),
+              child: Text(l10n.openMap),
             ),
           ],
         ),

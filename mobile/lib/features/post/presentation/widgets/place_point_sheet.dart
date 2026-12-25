@@ -4,6 +4,7 @@ import 'package:tepilog/app/theme.dart';
 import 'package:tepilog/features/map/data/location_repository.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_card.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_thumb.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/network_message.dart';
 
 /// What the point under the pin means for the photo: it joins a place that is
@@ -34,6 +35,7 @@ class PlacePointSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -41,19 +43,22 @@ class PlacePointSheet extends StatelessWidget {
     final place = found?.value;
     final isNew = (found?.hasValue ?? false) && place == null;
     final (title, line) = switch (place) {
-      _ when checking => ('Memeriksa titik ini', 'Mencari tempat di dekatnya.'),
-      _ when failed => ('Titik ini belum bisa diperiksa', networkMessage(found?.error)),
-      null => (
-        'Tempat baru',
-        'Belum ada tempat di titik ini. Beri nama supaya orang lain bisa menemukannya.',
-      ),
-      Location(:final name, :final distance) => (
-        name ?? 'Tempat tanpa nama',
-        // Closer than a finger can aim.
-        (distance ?? 0) < 10
-            ? 'Fotomu masuk ke tempat ini.'
-            : 'Titik ini ${distance!.round()}\u00A0m dari ${name ?? 'tempat ini'}, jadi fotomu masuk ke sana.',
-      ),
+      _ when checking => (l10n.checkingSpotTitle, l10n.checkingSpotBody),
+      _ when failed => (l10n.cannotCheckSpotTitle, networkMessage(found?.error, l10n)),
+      null => (l10n.newPlaceLabel, l10n.newPlacePrompt),
+      Location(:final id, :final name, :final distance) => () {
+        final displayName = localizePlaceName(id, name, l10n);
+        return (
+          displayName,
+          // Closer than a finger can aim.
+          (distance ?? 0) < 10
+              ? l10n.photoJoinsThisPlace
+              : l10n.spotNearExistingPlace(
+                  distance!.round(),
+                  name == null ? l10n.thisPlacePronoun : displayName,
+                ),
+        );
+      }(),
     };
     final detail = place != null
         ? Opacity(
@@ -67,7 +72,7 @@ class PlacePointSheet extends StatelessWidget {
             textCapitalization: TextCapitalization.words,
             // The server takes no more.
             maxLength: 255,
-            decoration: AppTheme.labelled('Nama tempat').copyWith(counterText: ''),
+            decoration: AppTheme.labelled(l10n.placeNameLabel).copyWith(counterText: ''),
           )
         : null;
 
@@ -113,12 +118,12 @@ class PlacePointSheet extends StatelessWidget {
                       : checking || moving || (isNew && name.text.trim().isEmpty)
                       ? null
                       : onUse,
-                  child: Text(failed ? 'Coba lagi' : 'Pakai tempat ini'),
+                  child: Text(failed ? l10n.retry : l10n.useThisPlace),
                 ),
               ),
               const SizedBox(height: 12),
               Text(
-                'Geser atau ketuk peta untuk memindahkan titik',
+                l10n.moveSpotHint,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall,
               ),
@@ -137,16 +142,20 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return Row(
       children: [
         PlaceThumb(cover: place.coverUrl, size: 54),
         const SizedBox(width: 12),
-        Expanded(child: Text(photosLine(place), style: theme.textTheme.titleMedium)),
+        Expanded(child: Text(photosLine(place, l10n), style: theme.textTheme.titleMedium)),
       ],
     );
   }
 }
 
 /// "20 foto · 2019–2025", or that there are none yet.
-String photosLine(Location place) => place.postCount == 0 ? 'Belum ada foto' : placeLine(place);
+String photosLine(Location place, [AppLocalizations? l10n]) {
+  final t = l10n ?? defaultL10n;
+  return place.postCount == 0 ? t.noPhotosYet : placeLine(place, t);
+}

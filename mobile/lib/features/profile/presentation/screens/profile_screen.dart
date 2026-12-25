@@ -6,14 +6,10 @@ import 'package:tepilog/features/profile/presentation/providers/my_page_provider
 import 'package:tepilog/features/profile/presentation/widgets/my_place_section.dart';
 import 'package:tepilog/features/profile/presentation/widgets/saved_link.dart';
 import 'package:tepilog/features/profile/presentation/widgets/settings_sheet.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/widgets/tab_page.dart';
 
-const _months = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', //
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-];
-
-/// Saya: my photos grouped by place, like the rest of the app.
+/// Saya / Me: my photos grouped by place, like the rest of the app.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -25,26 +21,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final _expanded = <String>{};
 
   /// "12 foto di 3 tempat · bergabung Juni 2025"
-  String _line(MyPage? page, DateTime? joined) {
-    final since = joined == null ? null : '${_months[joined.month - 1]}\u00A0${joined.year}';
+  String _line(MyPage? page, DateTime? joined, AppLocalizations l10n) {
+    final since = joined == null ? null : '${fullMonth(joined.month, l10n)}\u00A0${joined.year}';
     final places = page?.places ?? const <MyPlace>[];
-    if (places.isEmpty) return since == null ? '' : 'Bergabung $since';
+    if (places.isEmpty) return since == null ? '' : l10n.joinedLine(since);
     final photos = places.fold(0, (n, p) => n + p.photos.length);
-    final count = '$photos foto di ${places.length} tempat';
-    return since == null ? count : '$count · bergabung $since';
+    final count = l10n.photosAcrossPlaces(photos, places.length);
+    return since == null ? count : l10n.countAndJoined(count, since);
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final user = ref.watch(authProvider).user;
     final page = ref.watch(myPageProvider);
     final scheme = Theme.of(context).colorScheme;
 
     return TabPage(
-      title: user?.username ?? 'Saya',
-      line: _line(page.value?.userId == user?.id ? page.value : null, user?.createdAt.toLocal()),
+      title: user?.username ?? l10n.navProfile,
+      line: _line(
+        page.value?.userId == user?.id ? page.value : null,
+        user?.createdAt.toLocal(),
+        l10n,
+      ),
       action: IconButton(
-        tooltip: 'Pengaturan',
+        tooltip: l10n.settingsTooltip,
         style: IconButton.styleFrom(
           backgroundColor: scheme.surfaceContainer,
           foregroundColor: scheme.onSurface,
@@ -57,7 +58,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       slivers: asyncSlivers(
         page,
         keepOld: page.value?.userId == user?.id,
-        failure: 'Fotomu gagal dimuat.',
+        failure: l10n.myPhotosLoadFailed,
         onRetry: () => ref.invalidate(myPageProvider),
         data: _content,
       ),
@@ -107,6 +108,7 @@ class _NoPhotos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 150, 20, 0),
@@ -115,18 +117,18 @@ class _NoPhotos extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text('Belum ada foto', style: theme.textTheme.headlineSmall),
+            child: Text(l10n.noPhotosYet, style: theme.textTheme.headlineSmall),
           ),
           const SizedBox(height: 8),
           Text(
-            'Foto yang kamu unggah akan terkumpul di sini, dikelompokkan per tempat.',
+            l10n.emptyProfileBody,
             style: theme.textTheme.bodyMedium
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 22),
           FilledButton(
             onPressed: () => context.pushNamed('upload'),
-            child: const Text('Unggah foto pertama'),
+            child: Text(l10n.uploadFirstPhoto),
           ),
         ],
       ),

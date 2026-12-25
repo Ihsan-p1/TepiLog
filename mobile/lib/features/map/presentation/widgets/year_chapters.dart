@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/widgets/tepi_image.dart';
-
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 /// One year of a place's photos, newest photo first. [year] is null for the
 /// photos without a capture date.
@@ -12,16 +11,21 @@ class YearChapter {
   final int? year;
   final List<PostModel> posts;
 
-  String get title => year?.toString() ?? 'Tanpa tanggal';
+  String get title => titleFor(defaultL10n);
+
+  String titleFor(AppLocalizations l10n) => year?.toString() ?? l10n.undatedTitle;
 
   /// "Mei–Agu · 8 foto": the months the year's photos span and their count.
-  String get line {
+  String get line => lineFor(defaultL10n);
+
+  String lineFor(AppLocalizations l10n) {
     final months = posts.map((p) => p.takenAt?.month).nonNulls.toSet().toList()..sort();
-    if (months.isEmpty) return '${posts.length} foto';
+    final photos = l10n.photoCount(posts.length);
+    if (months.isEmpty) return photos;
     final span = months.length == 1
-        ? _months[months.first - 1]
-        : '${_months[months.first - 1]}–${_months[months.last - 1]}';
-    return '$span · ${posts.length} foto';
+        ? shortMonth(months.first, l10n)
+        : '${shortMonth(months.first, l10n)}–${shortMonth(months.last, l10n)}';
+    return '$span · $photos';
   }
 }
 
@@ -55,9 +59,10 @@ class ChapterTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final text = Theme.of(context).textTheme;
     final label = Text(
-      chapter.title,
+      chapter.titleFor(l10n),
       style: text.headlineSmall?.copyWith(
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
@@ -65,7 +70,9 @@ class ChapterTitle extends StatelessWidget {
     final title = asChapter
         ? Semantics(
             header: true,
-            label: 'Bab ${chapter.year ?? 'tanpa tanggal'}',
+            label: chapter.year == null
+                ? l10n.chapterUndatedSemantics
+                : l10n.chapterYearSemantics(chapter.year!),
             child: ExcludeSemantics(child: label),
           )
         : label;
@@ -82,7 +89,7 @@ class ChapterTitle extends StatelessWidget {
           decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
         ),
         const SizedBox(width: 8),
-        Flexible(child: Text(chapter.line, style: text.bodySmall)),
+        Flexible(child: Text(chapter.lineFor(l10n), style: text.bodySmall)),
       ],
     );
   }
@@ -161,7 +168,7 @@ class PhotoTile extends StatelessWidget {
     required this.radius,
     required this.onTap,
     this.aspectRatio = 1,
-    this.name = 'Foto',
+    this.name,
     this.thumb = kThumb,
   });
 
@@ -171,18 +178,22 @@ class PhotoTile extends StatelessWidget {
   final double aspectRatio;
 
   /// What a screen reader says before the date.
-  final String name;
+  final String? name;
 
   /// Edge of the square photo to load, or null for the whole photo.
   final int? thumb;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final t = post.takenAt;
+    final prefix = name ?? l10n.photoLabel;
     final shape = BorderRadius.circular(radius);
     return Semantics(
       button: true,
-      label: t == null ? '$name tanpa tanggal' : '$name ${t.day} ${_months[t.month - 1]} ${t.year}',
+      label: t == null
+          ? l10n.photoUndatedSemantics(prefix)
+          : l10n.photoDatedSemantics(prefix, '${t.day} ${shortMonth(t.month, l10n)} ${t.year}'),
       excludeSemantics: true,
       onTap: onTap,
       child: AspectRatio(
@@ -229,6 +240,7 @@ class YearBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return ColoredBox(
@@ -244,10 +256,13 @@ class YearBar extends StatelessWidget {
           final ink = ThemeData.estimateBrightnessForColor(fill) == Brightness.dark
               ? Colors.white
               : const Color(0xFF111214);
+          final chipTitle = chapters[i].titleFor(l10n);
           return Semantics(
             button: true,
             selected: selected,
-            label: chapters[i].year == null ? chapters[i].title : 'Tahun ${chapters[i].year}',
+            label: chapters[i].year == null
+                ? chipTitle
+                : l10n.yearSemantics(chapters[i].year!),
             excludeSemantics: true,
             onTap: () => onSelect(i),
             child: InkWell(
@@ -265,7 +280,7 @@ class YearBar extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(20)),
                   child: Text(
-                    chapters[i].title,
+                    chipTitle,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: ink,
                       fontWeight: FontWeight.w700,

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tepilog/app/theme.dart';
 import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tepilog/features/auth/presentation/widgets/auth_form.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -28,10 +29,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AuthForm(
-      title: 'Buat akun',
-      line: 'Untuk mengunggah dan menyimpan tempat',
-      submitLabel: 'Daftar',
+      title: l10n.createAccount,
+      line: l10n.createAccountSubtitle,
+      submitLabel: l10n.signUp,
       onSubmit: () => ref
           .read(authProvider.notifier)
           .register(
@@ -39,8 +41,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             password: _password.text,
             username: _username.text.trim(),
           ),
-      question: 'Sudah punya akun?',
-      otherLabel: 'Masuk',
+      question: l10n.haveAccountPrompt,
+      otherLabel: l10n.signIn,
       onOther: () => context.pushReplacementNamed('login'),
       fields: (submit, _) => [
         TextFormField(
@@ -50,8 +52,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           textInputAction: TextInputAction.next,
           // The width of the column in the database.
           inputFormatters: [LengthLimitingTextInputFormatter(50)],
-          validator: validateUsername,
-          decoration: AppTheme.labelled('Nama pengguna'),
+          validator: (v) => validateUsername(v, l10n),
+          decoration: AppTheme.labelled(l10n.usernameLabel),
         ),
         TextFormField(
           controller: _email,
@@ -59,14 +61,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           autocorrect: false,
           autofillHints: const [AutofillHints.email],
           textInputAction: TextInputAction.next,
-          validator: validateEmail,
-          decoration: AppTheme.labelled('Email'),
+          validator: (v) => validateEmail(v, l10n),
+          decoration: AppTheme.labelled(l10n.emailLabel),
         ),
         PasswordField(
           controller: _password,
           autofillHint: AutofillHints.newPassword,
-          helper: 'Minimal 8 karakter, dengan huruf dan angka.',
-          validator: validateNewPassword,
+          helper: l10n.passwordRule,
+          validator: (v) => validateNewPassword(v, l10n),
           onSubmit: submit,
         ),
       ],

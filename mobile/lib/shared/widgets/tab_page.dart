@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 /// A scrolling page under a large left title and one line of context, with
 /// pull to refresh. Its end stays clear of the floating tab bar.
@@ -114,7 +115,7 @@ List<Widget> asyncSlivers<T>(
         child: Center(
           child: Builder(
             builder: (context) => CircularProgressIndicator(
-              semanticsLabel: 'Memuat',
+              semanticsLabel: context.l10n.loading,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
@@ -151,6 +152,7 @@ class _Failure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final text = Theme.of(context).textTheme;
     // A server that answered is not a connection problem.
     final answered = error is DioException && (error as DioException).response != null;
@@ -166,15 +168,13 @@ class _Failure extends StatelessWidget {
                 Text(message, style: text.titleMedium, textAlign: TextAlign.center),
                 const SizedBox(height: 4),
                 Text(
-                    answered
-                        ? 'Server sedang bermasalah. Coba lagi sebentar lagi.'
-                        : 'Periksa koneksi, lalu coba lagi.',
+                    answered ? l10n.serverTroubleRetry : l10n.checkConnectionRetry,
                     style: text.bodySmall, textAlign: TextAlign.center),
               ],
             ),
           ),
           const SizedBox(height: 12),
-          TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+          TextButton(onPressed: onRetry, child: Text(l10n.retry)),
         ],
       ),
     );
@@ -190,6 +190,7 @@ class _StaleNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -198,12 +199,12 @@ class _StaleNotice extends StatelessWidget {
         Semantics(
           liveRegion: true,
           child: Text(
-            retrying ? 'Memuat ulang…' : 'Gagal memuat ulang.',
+            retrying ? l10n.reloading : l10n.reloadFailed,
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: retrying ? null : theme.colorScheme.error),
           ),
         ),
-        TextButton(onPressed: retrying ? null : onRetry, child: const Text('Coba lagi')),
+        TextButton(onPressed: retrying ? null : onRetry, child: Text(l10n.retry)),
       ],
     );
   }

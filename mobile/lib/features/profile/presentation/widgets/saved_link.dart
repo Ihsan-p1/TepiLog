@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tepilog/features/map/data/location_repository.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/widgets/tepi_image.dart';
 
 /// "2 tempat disimpan" with the covers of the last ones saved.
@@ -14,14 +15,15 @@ class SavedLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final covers = saved.map((l) => l.coverUrl).nonNulls.take(3).toList();
-    final label = '${saved.length} tempat disimpan';
+    final label = l10n.savedPlacesLink(saved.length);
 
     return Semantics(
       button: true,
-      label: 'Buka $label',
+      label: '${l10n.openAction} $label',
       excludeSemantics: true,
       onTap: onOpen,
       child: Material(

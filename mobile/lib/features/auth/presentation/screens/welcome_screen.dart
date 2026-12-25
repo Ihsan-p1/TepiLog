@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tepilog/features/auth/presentation/widgets/auth_form.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/widgets/photo_backdrop.dart';
 
 /// The first screen without a session: what the app is, a way in without an
@@ -22,12 +23,15 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     if (ref.read(authProvider).error != kSessionExpired) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(kSessionExpired)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.sessionExpired)),
+      );
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final text = Theme.of(context).textTheme;
     return PhotoBackdrop(
       asset: PhotoBackdrop.dusk,
@@ -45,20 +49,20 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Setiap tempat menyimpan fotonya sendiri, dari tahun ke tahun.',
+          l10n.welcomeTagline,
           style: text.bodyLarge?.copyWith(color: Colors.white, height: 1.4),
         ),
         const SizedBox(height: 26),
         FilledButton(
           style: PhotoBackdrop.mainButton,
           onPressed: () => ref.read(authProvider.notifier).enterDemo(),
-          child: const Text('Coba tanpa akun'),
+          child: Text(l10n.tryWithoutAccount),
         ),
         const SizedBox(height: 10),
         OutlinedButton(
           style: PhotoBackdrop.secondButton,
           onPressed: () => context.pushNamed('login'),
-          child: const Text('Masuk'),
+          child: Text(l10n.signIn),
         ),
         const SizedBox(height: 6),
         TextButton(
@@ -67,7 +71,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             minimumSize: const Size(64, 48),
           ),
           onPressed: () => context.pushNamed('register'),
-          child: otherFormLabel(context, 'Belum punya akun?', 'Daftar', quiet: Colors.white70),
+          child: otherFormLabel(
+            context,
+            l10n.noAccountPrompt,
+            l10n.signUp,
+            quiet: Colors.white70,
+          ),
         ),
       ],
     );

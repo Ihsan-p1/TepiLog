@@ -8,6 +8,7 @@ import 'package:tepilog/features/map/presentation/map_styles.dart';
 import 'package:tepilog/features/map/presentation/providers/map_provider.dart';
 import 'package:tepilog/features/map/presentation/widgets/photo_pin.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_card.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -20,10 +21,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   // Kept as an id and looked up in the latest list, so the card shows the
   // fresh count after an upload instead of a stale copy.
   String? _selectedId;
+  GoogleMapController? _map;
 
   static const _titleArea = 120.0;
 
-  Set<Marker> _markers(List<Location> locations, Brightness brightness, double dpr) {
+  Future<void> _reload() async {
+    double? radius;
+    final controller = _map;
+    if (controller != null) {
+      try {
+        final bounds = await controller.getVisibleRegion();
+        if (!mounted) return;
+        radius = visibleRadiusMeters(ref.read(mapProvider).cameraPosition, bounds);
+      } catch (_) {
+        // Fall back to the provider's last or default radius when the view is gone.
+      }
+    }
+    if (!mounted) return;
+    await ref.read(mapProvider.notifier).loadNearbyLocations(radius: radius);
+  }
+
+  Set<Marker> _markers(
+    List<Location> locations,
+    Brightness brightness,
+    double dpr,
+    AppLocalizations l10n,
+  ) {
     final markers = <Marker>{};
     for (final loc in locations) {
       final url = loc.coverUrl;
@@ -48,7 +71,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         zIndexInt: selected ? 1 : 0,
         // The title names the pin for TalkBack. consumeTapEvents stops the
         // map from opening the white info window on tap.
-        infoWindow: InfoWindow(title: '${loc.name ?? 'Tempat tanpa nama'}, ${placeLine(loc)}'),
+        infoWindow: InfoWindow(
+          title: '${localizePlaceName(loc.id, loc.name, l10n)}, ${placeLine(loc, l10n)}',
+        ),
         consumeTapEvents: true,
         onTap: () => setState(() => _selectedId = loc.id),
       ));
@@ -57,13 +82,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _open(Location loc) {
-    context.pushNamed('location-detail', pathParameters: {'id': loc.id}).then((_) {
-      ref.read(mapProvider.notifier).loadNearbyLocations();
-    });
+    context.pushNamed('location-detail', pathParameters: {'id': loc.id}).then((_) => _reload());
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final mapState = ref.watch(mapProvider);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -85,17 +109,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             GoogleMap(
               initialCameraPosition: CameraPosition(
                 target: mapState.cameraPosition,
-                zoom: 15,
+                zoom: kHomeMapInitialZoom,
               ),
-              markers: _markers(mapState.locations, brightness, media.devicePixelRatio),
+              markers: _markers(mapState.locations, brightness, media.devicePixelRatio, l10n),
               style: brightness == Brightness.light ? kLightMapStyle : kDarkMapStyle,
               // Keeps the Google logo clear of the tab bar and the card.
               padding: EdgeInsets.only(
                 top: media.padding.top + _titleArea,
                 bottom: bottomInset + cardSpace,
               ),
-              onMapCreated: (_) => ref.read(mapProvider.notifier).loadNearbyLocations(),
-              onCameraIdle: () => ref.read(mapProvider.notifier).loadNearbyLocations(),
+              onMapCreated: (map) {
+                _map = map;
+                _reload();
+              },
+              onCameraIdle: _reload,
               onCameraMove: (position) =>
                   ref.read(mapProvider.notifier).updateCameraPosition(position.target),
               onTap: (_) => setState(() => _selectedId = null),
@@ -131,14 +158,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text('Peta', style: theme.textTheme.displaySmall),
+                        child: Text(l10n.mapTitle, style: theme.textTheme.displaySmall),
                       ),
                       const SizedBox(height: 4),
                       Row(
                         children: [
                           Flexible(
                             child: Text(
-                              mapCountLine(mapState),
+                              mapCountLine(mapState, l10n),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: mapState.error != null ? scheme.error : null,
                               ),
@@ -146,9 +173,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                           if (mapState.error != null)
                             TextButton(
-                              onPressed: () =>
-                                  ref.read(mapProvider.notifier).loadNearbyLocations(),
-                              child: const Text('Coba lagi'),
+                              onPressed: _reload,
+                              child: Text(l10n.retry),
                             ),
                         ],
                       ),

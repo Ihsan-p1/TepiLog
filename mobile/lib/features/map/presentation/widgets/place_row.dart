@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tepilog/features/map/data/location_repository.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_thumb.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 /// A place in a list: its cover ringed in the photo's colour, name and [line].
 class PlaceRow extends StatelessWidget {
@@ -10,7 +11,7 @@ class PlaceRow extends StatelessWidget {
     required this.line,
     required this.onOpen,
     this.rank,
-    this.action = 'Buka',
+    this.action,
   });
 
   final Location location;
@@ -19,17 +20,21 @@ class PlaceRow extends StatelessWidget {
   final int? rank;
 
   /// What a tap does, for screen readers.
-  final String action;
+  final String? action;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final name = location.name ?? 'Tempat tanpa nama';
+    final name = localizePlaceName(location.id, location.name, l10n);
+    final verb = action ?? l10n.openAction;
 
     return Semantics(
       button: true,
-      label: rank == null ? '$action $name, $line' : 'Peringkat $rank, $name, $line',
+      label: rank == null
+          ? l10n.openPlaceSemantics(verb, name, line)
+          : l10n.rankPlaceSemantics(rank!, name, line),
       excludeSemantics: true,
       onTap: onOpen,
       child: InkWell(

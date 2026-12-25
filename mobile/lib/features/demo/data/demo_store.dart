@@ -131,7 +131,9 @@ class DemoStore {
     if (q.length < 2) return [];
     final needle = q.toLowerCase();
     final hits = locations()
-        .where((l) => (l['name'] as String? ?? '').toLowerCase().contains(needle))
+        .where((l) =>
+            (l['name'] as String? ?? '').toLowerCase().contains(needle) ||
+            (l['id'] == 'seed-loc-prau' && 'mount prau'.contains(needle)))
         .toList()
       ..sort((a, b) => (b['post_count'] as int).compareTo(a['post_count'] as int));
     return hits.take(5).toList();

@@ -11,6 +11,7 @@ import 'package:tepilog/app/theme.dart';
 import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tepilog/features/demo/data/demo_store.dart';
 import 'package:tepilog/features/demo/presentation/demo_mode_provider.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/providers/dio_provider.dart';
 import 'package:tepilog/shared/widgets/server_wake_gate.dart';
 
@@ -57,6 +58,8 @@ class TepiLogApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'TepiLog',
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: const [Locale('en'), Locale('id')],
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,

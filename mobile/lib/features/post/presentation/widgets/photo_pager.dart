@@ -2,29 +2,33 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/widgets/tepi_image.dart';
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-
-/// "28 Mei 2025" in local time.
-String formatDay(DateTime dt) {
+/// "28 Mei 2025" / "28 May 2025" in local time.
+String formatDay(DateTime dt, [AppLocalizations? l10n]) {
   final t = dt.toLocal();
-  return '${t.day} ${_months[t.month - 1]} ${t.year}';
+  return '${t.day} ${shortMonth(t.month, l10n ?? defaultL10n)} ${t.year}';
 }
 
-/// "08.34 WIB": Indonesian time with a dot. The zone name is shown only when
-/// the device gives a short one (WIB, WITA, WIT).
-String _clock(DateTime dt) {
+/// "08.34 WIB" (Indonesian) or "08:34 WIB" (English). The zone name is shown
+/// only when the device gives a short one (WIB, WITA, WIT, UTC).
+String _clock(DateTime dt, AppLocalizations l10n) {
   final t = dt.toLocal();
-  final hm = '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
+  final sep = l10n.localeName.startsWith('id') ? '.' : ':';
+  final hm = '${t.hour.toString().padLeft(2, '0')}$sep${t.minute.toString().padLeft(2, '0')}';
   final zone = t.timeZoneName;
   return RegExp(r'^[A-Z]{2,5}$').hasMatch(zone) ? '$hm $zone' : hm;
 }
 
-/// "Diambil 28 Mei 2025 pukul 08.34 WIB", or that the date is not known.
-String captureLine(DateTime? takenAt) => takenAt == null
-    ? 'Tanggal tidak diketahui'
-    : 'Diambil ${formatDay(takenAt)} pukul ${_clock(takenAt)}';
+/// "Diambil 28 Mei 2025 pukul 08.34 WIB" / "Taken 28 May 2025 at 08:34 WIB",
+/// or that the date is not known.
+String captureLine(DateTime? takenAt, [AppLocalizations? l10n]) {
+  final t = l10n ?? defaultL10n;
+  return takenAt == null
+      ? t.dateUnknown
+      : t.takenAtLine(formatDay(takenAt, t), _clock(takenAt, t));
+}
 
 /// The photos of one place in time order, swiped sideways. Neighbours peek
 /// in at the edges, dimmed and set back; the capture time rides on top.
@@ -87,10 +91,15 @@ class _Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final captured = captureLine(post.takenAt);
+    final l10n = context.l10n;
+    final captured = captureLine(post.takenAt, l10n);
     return Semantics(
       image: true,
-      label: 'Foto $position dari $count, ${captured[0].toLowerCase()}${captured.substring(1)}',
+      label: l10n.photoPositionSemantics(
+        position,
+        count,
+        '${captured[0].toLowerCase()}${captured.substring(1)}',
+      ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: Stack(

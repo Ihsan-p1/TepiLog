@@ -3,22 +3,24 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tepilog/app/theme.dart';
 import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 /// The same rules as backend/src/utils/validators.js, so the form says it
 /// before the server does.
-String? validateEmail(String? value) {
+String? validateEmail(String? value, [AppLocalizations? l10n]) {
+  final t = l10n ?? defaultL10n;
   final email = value?.trim() ?? '';
-  if (email.isEmpty) return 'Email wajib diisi.';
-  return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email) ? null : 'Email tidak valid.';
+  if (email.isEmpty) return t.emailRequired;
+  return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email) ? null : t.emailInvalid;
 }
 
-String? validateNewPassword(String? value) {
+String? validateNewPassword(String? value, [AppLocalizations? l10n]) {
   final password = value ?? '';
   final strong =
       password.length >= 8 &&
       password.contains(RegExp('[A-Za-z]')) &&
       password.contains(RegExp('[0-9]'));
-  return strong ? null : 'Minimal 8 karakter, dengan huruf dan angka.';
+  return strong ? null : (l10n ?? defaultL10n).passwordRule;
 }
 
 /// The question on the way to the other form is quiet; its answer is not.
@@ -36,8 +38,8 @@ Widget otherFormLabel(BuildContext context, String question, String answer, {Col
       textAlign: TextAlign.center,
     );
 
-String? validateUsername(String? value) =>
-    (value?.trim().length ?? 0) >= 3 ? null : 'Minimal 3 karakter.';
+String? validateUsername(String? value, [AppLocalizations? l10n]) =>
+    (value?.trim().length ?? 0) >= 3 ? null : (l10n ?? defaultL10n).usernameRule;
 
 /// The page around the sign-in and sign-up fields: way back, title, the
 /// server's answer, the button and a link to the other form.
@@ -97,9 +99,11 @@ class _AuthFormState extends ConsumerState<AuthForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final auth = ref.watch(authProvider);
     final busy = auth.status == AuthStatus.loading;
-    final error = _sent && !busy ? auth.error : null;
+    final rawError = _sent && !busy ? auth.error : null;
+    final error = rawError == null ? null : localizeError(rawError, l10n);
     final refused = auth.wrongCredentials ? error : null;
     // Now the password manager may save what was typed, and only now.
     ref.listen(authProvider.select((s) => s.status), (_, status) {
@@ -133,7 +137,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: IconButton(
-                        tooltip: 'Kembali',
+                        tooltip: l10n.back,
                         style: IconButton.styleFrom(
                           backgroundColor: scheme.surfaceContainer,
                           foregroundColor: scheme.onSurface,
@@ -175,7 +179,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
                               dimension: 22,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.5,
-                                semanticsLabel: 'Memproses',
+                                semanticsLabel: l10n.processing,
                                 color: scheme.onSurface,
                               ),
                             )
@@ -251,6 +255,7 @@ class _PasswordFieldState extends State<PasswordField> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return TextFormField(
       controller: widget.controller,
       focusNode: _focus,
@@ -263,13 +268,13 @@ class _PasswordFieldState extends State<PasswordField> {
       textInputAction: TextInputAction.done,
       onFieldSubmitted: (_) => widget.onSubmit(),
       validator: widget.validator,
-      decoration: AppTheme.labelled('Kata sandi').copyWith(
+      decoration: AppTheme.labelled(l10n.passwordLabel).copyWith(
         helperText: widget.helper,
         helperMaxLines: 3,
         errorText: widget.refused,
         errorMaxLines: 3,
         suffixIcon: IconButton(
-          tooltip: _hidden ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
+          tooltip: _hidden ? l10n.showPassword : l10n.hidePassword,
           icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
           onPressed: () => setState(() => _hidden = !_hidden),
         ),

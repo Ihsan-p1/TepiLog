@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
 import 'package:tepilog/features/post/presentation/widgets/comment_section.dart';
 import 'package:tepilog/features/post/presentation/widgets/photo_pager.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/constants/api_constants.dart';
 import 'package:tepilog/shared/providers/dio_provider.dart';
 import 'package:tepilog/shared/providers/photo_scheme_provider.dart';
@@ -124,7 +125,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       if (!mounted) return;
       setState(() => _sending = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Komentar belum terkirim. Coba lagi.')),
+        SnackBar(content: Text(context.l10n.commentSendFailed)),
       );
     }
   }
@@ -145,7 +146,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Kembali',
+                      tooltip: context.l10n.back,
                       style: IconButton.styleFrom(
                         backgroundColor: theme.colorScheme.surfaceContainer,
                         foregroundColor: theme.colorScheme.onSurface,
@@ -183,21 +184,23 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   }
 
   Widget _failure(ThemeData theme) {
+    final l10n = context.l10n;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Foto ini gagal dimuat.', style: theme.textTheme.titleMedium),
+          Text(l10n.photoLoadFailed, style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
-          Text('Periksa koneksi, lalu coba lagi.', style: theme.textTheme.bodySmall),
+          Text(l10n.checkConnectionRetry, style: theme.textTheme.bodySmall),
           const SizedBox(height: 12),
-          TextButton(onPressed: _load, child: const Text('Coba lagi')),
+          TextButton(onPressed: _load, child: Text(l10n.retry)),
         ],
       ),
     );
   }
 
   Widget _content(ThemeData theme) {
+    final l10n = context.l10n;
     final text = theme.textTheme;
     final scheme = theme.colorScheme;
     final post = _current;
@@ -208,7 +211,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         scheme.onSurface;
     final comments = _comments[post.id];
     final loadingComments = _comments.containsKey(post.id) && comments == null;
-    final username = post.user?.username ?? 'pengguna';
+    final username = post.user?.username ?? l10n.userFallback;
     final caption = post.caption;
 
     return LayoutBuilder(builder: (context, box) {
@@ -254,7 +257,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('@$username', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                            Text('diunggah ${formatDay(post.uploadedAt)}', style: text.bodySmall),
+                            Text(
+                              l10n.uploadedOnLine(formatDay(post.uploadedAt, l10n)),
+                              style: text.bodySmall,
+                            ),
                           ],
                         ),
                       ),
@@ -292,13 +298,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   Semantics(
                     header: true,
                     child: Text(
-                      '${comments.length} komentar',
+                      l10n.commentCount(comments.length),
                       style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                   const SizedBox(height: 8),
                 ] else if (comments == null && !loadingComments)
-                  Text('Komentar gagal dimuat.', style: text.bodySmall),
+                  Text(l10n.commentsLoadFailed, style: text.bodySmall),
                 if (comments != null) CommentList(comments: comments),
               ],
             ),

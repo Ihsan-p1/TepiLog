@@ -11,6 +11,7 @@ import 'package:tepilog/features/map/presentation/map_styles.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_row.dart';
 import 'package:tepilog/features/post/presentation/widgets/place_pin.dart';
 import 'package:tepilog/features/post/presentation/widgets/place_point_sheet.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/network_message.dart';
 import 'package:tepilog/shared/providers/dio_provider.dart';
 
@@ -237,6 +238,7 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
   }
 
   Widget _topBar(BuildContext context) {
+    final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(24),
@@ -247,7 +249,7 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
         Semantics(
           sortKey: const OrdinalSortKey(0),
           child: IconButton(
-            tooltip: 'Kembali',
+            tooltip: l10n.back,
             style: IconButton.styleFrom(
               backgroundColor: scheme.surfaceContainer,
               foregroundColor: scheme.onSurface,
@@ -269,7 +271,7 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
             child: Semantics(
               sortKey: const OrdinalSortKey(1),
               // The hint is its name until something is typed.
-              label: _query.text.isEmpty ? null : 'Cari tempat',
+              label: _query.text.isEmpty ? null : l10n.searchPlaceHint,
               child: TextField(
                 controller: _query,
                 focusNode: _queryFocus,
@@ -280,7 +282,7 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
                 inputFormatters: [LengthLimitingTextInputFormatter(100)],
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Cari tempat',
+                  hintText: l10n.searchPlaceHint,
                   prefixIcon: const Icon(Icons.search_rounded),
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
                   border: border,
@@ -365,6 +367,7 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
   }
 
   Widget _searchResults(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final query = _query.text.trim();
@@ -390,36 +393,36 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
                   ? LinearProgressIndicator(
                       color: scheme.onSurface,
                       backgroundColor: scheme.surfaceContainerHigh,
-                      semanticsLabel: 'Mencari',
+                      semanticsLabel: l10n.searchingSemantics,
                     )
                   : null,
             ),
             if (query.length < 2)
-              line('Tulis minimal 2 huruf dari nama tempatnya.')
+              line(l10n.searchMinChars)
             else if (_finding && results?.value == null)
-              line('Mencari…')
+              line(l10n.searchingEllipsis)
             else if (failed) ...[
-              line('Pencarian gagal. ${networkMessage(results!.error)}'),
+              line(l10n.searchFailed(networkMessage(results!.error, l10n))),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: TextButton(onPressed: () => _find(query), child: const Text('Coba lagi')),
+                  child: TextButton(onPressed: () => _find(query), child: Text(l10n.retry)),
                 ),
               ),
             ] else if (!_finding && results!.requireValue.isEmpty)
-              line('Tidak ada tempat bernama “$query”.'),
+              line(l10n.noPlaceNamed(query)),
             for (final place in results?.value ?? const <Location>[])
               PlaceRow(
                 location: place,
-                line: photosLine(place),
-                action: 'Pilih',
+                line: photosLine(place, l10n),
+                action: l10n.chooseAction,
                 onOpen: () => Navigator.of(context).pop(PickedPlace.existing(place)),
               ),
             if (query.length < 2)
-              _MarkOnMap(title: 'Tidak tahu namanya?', onTap: _closeSearch)
+              _MarkOnMap(title: l10n.dontKnowName, onTap: _closeSearch)
             else if (!_finding)
-              _MarkOnMap(title: 'Tidak ada di daftar?', onTap: () => _closeSearch(useAsName: true)),
+              _MarkOnMap(title: l10n.notInList, onTap: () => _closeSearch(useAsName: true)),
           ],
         ),
       ),
@@ -435,6 +438,7 @@ class _MarkOnMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return MergeSemantics(
@@ -461,7 +465,7 @@ class _MarkOnMap extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title, style: theme.textTheme.titleMedium),
-                      Text('Tandai titiknya di peta', style: theme.textTheme.bodySmall),
+                      Text(l10n.markSpotOnMap, style: theme.textTheme.bodySmall),
                     ],
                   ),
                 ),

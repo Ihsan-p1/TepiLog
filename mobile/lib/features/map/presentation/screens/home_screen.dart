@@ -8,6 +8,7 @@ import 'package:tepilog/features/map/presentation/map_styles.dart';
 import 'package:tepilog/features/map/presentation/providers/map_provider.dart';
 import 'package:tepilog/features/map/presentation/widgets/photo_pin.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_card.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -40,7 +41,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await ref.read(mapProvider.notifier).loadNearbyLocations(radius: radius);
   }
 
-  Set<Marker> _markers(List<Location> locations, Brightness brightness, double dpr) {
+  Set<Marker> _markers(
+    List<Location> locations,
+    Brightness brightness,
+    double dpr,
+    AppLocalizations l10n,
+  ) {
     final markers = <Marker>{};
     for (final loc in locations) {
       final url = loc.coverUrl;
@@ -65,7 +71,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         zIndexInt: selected ? 1 : 0,
         // The title names the pin for TalkBack. consumeTapEvents stops the
         // map from opening the white info window on tap.
-        infoWindow: InfoWindow(title: '${loc.name ?? 'Tempat tanpa nama'}, ${placeLine(loc)}'),
+        infoWindow: InfoWindow(
+          title: '${loc.name ?? l10n.unnamedPlace}, ${placeLine(loc, l10n)}',
+        ),
         consumeTapEvents: true,
         onTap: () => setState(() => _selectedId = loc.id),
       ));
@@ -79,6 +87,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final mapState = ref.watch(mapProvider);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -102,7 +111,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 target: mapState.cameraPosition,
                 zoom: kHomeMapInitialZoom,
               ),
-              markers: _markers(mapState.locations, brightness, media.devicePixelRatio),
+              markers: _markers(mapState.locations, brightness, media.devicePixelRatio, l10n),
               style: brightness == Brightness.light ? kLightMapStyle : kDarkMapStyle,
               // Keeps the Google logo clear of the tab bar and the card.
               padding: EdgeInsets.only(
@@ -149,14 +158,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text('Peta', style: theme.textTheme.displaySmall),
+                        child: Text(l10n.mapTitle, style: theme.textTheme.displaySmall),
                       ),
                       const SizedBox(height: 4),
                       Row(
                         children: [
                           Flexible(
                             child: Text(
-                              mapCountLine(mapState),
+                              mapCountLine(mapState, l10n),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: mapState.error != null ? scheme.error : null,
                               ),
@@ -165,7 +174,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           if (mapState.error != null)
                             TextButton(
                               onPressed: _reload,
-                              child: const Text('Coba lagi'),
+                              child: Text(l10n.retry),
                             ),
                         ],
                       ),

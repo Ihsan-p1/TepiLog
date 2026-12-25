@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/providers/server_status_provider.dart';
 import 'package:tepilog/shared/widgets/photo_backdrop.dart';
 
@@ -15,6 +16,7 @@ class ServerWakeGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     void enterDemo() => ref.read(authProvider.notifier).enterDemo();
 
     final screen = switch (ref.watch(serverStatusProvider)) {
@@ -22,26 +24,26 @@ class ServerWakeGate extends ConsumerWidget {
       ServerStatus.waking => PhotoBackdrop(
           asset: PhotoBackdrop.dawn,
           children: [
-            const _Title('Menyambungkan ke server'),
+            _Title(l10n.connectingToServer),
             _Waiting(since: ref.read(serverStatusProvider.notifier).waitedBefore),
             const SizedBox(height: 22),
             FilledButton(
               style: PhotoBackdrop.mainButton,
               onPressed: enterDemo,
-              child: const Text('Coba tanpa akun dulu'),
+              child: Text(l10n.tryWithoutAccountFirst),
             ),
           ],
         ),
       ServerStatus.failed => PhotoBackdrop(
           asset: PhotoBackdrop.dawn,
           children: [
-            const _Title('Server tidak bisa dihubungi'),
-            const Text('Periksa koneksi, lalu coba lagi.'),
+            _Title(l10n.serverUnreachable),
+            Text(l10n.checkConnectionRetry),
             const SizedBox(height: 22),
             FilledButton(
               style: PhotoBackdrop.mainButton,
               onPressed: ref.read(serverStatusProvider.notifier).check,
-              child: const Text('Coba lagi'),
+              child: Text(l10n.retry),
             ),
             const SizedBox(height: 10),
             // Without a server the first screen is unreachable, so the way in
@@ -49,7 +51,7 @@ class ServerWakeGate extends ConsumerWidget {
             OutlinedButton(
               style: PhotoBackdrop.secondButton,
               onPressed: enterDemo,
-              child: const Text('Coba tanpa akun'),
+              child: Text(l10n.tryWithoutAccount),
             ),
           ],
         ),
@@ -121,25 +123,28 @@ class _WaitingState extends State<_Waiting> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            _seconds <= 60
-                ? 'Biasanya sekitar 1 menit. Sudah $_seconds detik.'
-                : 'Lebih lama dari biasanya. Sudah $_seconds detik.',
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          _seconds <= 60
+              ? l10n.wakeUsuallyOneMin(_seconds)
+              : l10n.wakeLongerThanUsual(_seconds),
+        ),
+        const SizedBox(height: 18),
+        ExcludeSemantics(
+          child: LinearProgressIndicator(
+            // Time passed until the app gives up; the server usually answers
+            // before that.
+            value: (_seconds / kWakeTimeout.inSeconds).clamp(0, 1),
+            color: Colors.white,
+            backgroundColor: Colors.white.withValues(alpha: 0.28),
+            borderRadius: BorderRadius.circular(2),
           ),
-          const SizedBox(height: 18),
-          ExcludeSemantics(
-            child: LinearProgressIndicator(
-              // Time passed until the app gives up; the server usually answers
-              // before that.
-              value: (_seconds / kWakeTimeout.inSeconds).clamp(0, 1),
-              color: Colors.white,
-              backgroundColor: Colors.white.withValues(alpha: 0.28),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ],
-      );
+        ),
+      ],
+    );
+  }
 }

@@ -8,11 +8,12 @@ import 'package:tepilog/features/map/presentation/widgets/place_thumb.dart';
 import 'package:tepilog/features/post/presentation/providers/upload_provider.dart';
 import 'package:tepilog/features/post/presentation/screens/place_picker_screen.dart';
 import 'package:tepilog/features/post/presentation/widgets/photo_pager.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/providers/photo_scheme_provider.dart';
 
-const _sources = [
-  (ImageSource.gallery, Icons.photo_library_outlined, 'Galeri', 'Pilih foto yang sudah ada'),
-  (ImageSource.camera, Icons.photo_camera_outlined, 'Kamera', 'Ambil foto sekarang'),
+List<(ImageSource, IconData, String, String)> _sources(AppLocalizations l10n) => [
+  (ImageSource.gallery, Icons.photo_library_outlined, l10n.galleryTitle, l10n.gallerySubtitle),
+  (ImageSource.camera, Icons.photo_camera_outlined, l10n.cameraTitle, l10n.cameraSubtitle),
 ];
 
 /// The two ways to a photo, as the whole page.
@@ -26,7 +27,7 @@ class PhotoSourceTiles extends StatelessWidget {
     final theme = Theme.of(context);
     return Column(
       children: [
-        for (final (source, icon, label, line) in _sources)
+        for (final (source, icon, label, line) in _sources(context.l10n))
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: MergeSemantics(
@@ -68,30 +69,33 @@ class PhotoSourceSheet extends StatelessWidget {
   const PhotoSourceSheet({super.key});
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Semantics(
-            header: true,
-            child: Text('Ganti foto', style: Theme.of(context).textTheme.headlineSmall),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Semantics(
+              header: true,
+              child: Text(l10n.changePhoto, style: Theme.of(context).textTheme.headlineSmall),
+            ),
           ),
-        ),
-        for (final (source, icon, label, line) in _sources)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-            leading: Icon(icon),
-            title: Text(label, style: Theme.of(context).textTheme.titleMedium),
-            subtitle: Text(line),
-            onTap: () => Navigator.of(context).pop(source),
-          ),
-        const SizedBox(height: 8),
-      ],
-    ),
-  );
+          for (final (source, icon, label, line) in _sources(l10n))
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+              leading: Icon(icon),
+              title: Text(label, style: Theme.of(context).textTheme.titleMedium),
+              subtitle: Text(line),
+              onTap: () => Navigator.of(context).pop(source),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
 }
 
 class PickedPhoto extends StatelessWidget {
@@ -102,6 +106,7 @@ class PickedPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -114,7 +119,7 @@ class PickedPhoto extends StatelessWidget {
               photo,
               fit: BoxFit.cover,
               cacheWidth: 1080,
-              semanticLabel: 'Foto yang akan diunggah',
+              semanticLabel: l10n.photoToUploadSemantics,
               errorBuilder: (_, _, _) => ColoredBox(
                 color: scheme.surfaceContainerHigh,
                 child: Icon(Icons.photo_outlined, color: scheme.onSurfaceVariant),
@@ -134,7 +139,7 @@ class PickedPhoto extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
                 onPressed: onReplace,
-                child: const Text('Ganti foto'),
+                child: Text(l10n.changePhoto),
               ),
             ),
           ],
@@ -152,18 +157,19 @@ class CaptureDate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final text = Theme.of(context).textTheme;
     final reading = upload.exifDate == null && upload.status == UploadStatus.extractingExif;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          reading ? 'Membaca tanggal foto…' : captureLine(upload.exifDate),
+          reading ? l10n.readingPhotoDate : captureLine(upload.exifDate, l10n),
           style: text.titleMedium,
         ),
         if (!reading && upload.exifDate == null)
           Text(
-            'Foto ini tidak menyimpan tanggal ambil, jadi masuk ke bab “Tanpa tanggal”.',
+            l10n.undatedPhotoNote,
             style: text.bodySmall,
           ),
       ],
@@ -180,21 +186,23 @@ class PlaceField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final place = this.place;
     final existing = place?.existing;
+    final placeTitle = existing != null ? (existing.name ?? l10n.unnamedPlace) : place?.name;
     final (title, line) = switch (place) {
-      null => ('Pilih tempat', 'Di mana foto ini diambil?'),
-      PickedPlace(existing: null) => (place.name, 'Tempat baru'),
-      _ when existing!.postCount == 0 => (place.name, 'Foto pertama di tempat ini'),
-      _ => (place.name, 'Bergabung dengan ${existing.postCount} foto lain'),
+      null => (l10n.choosePlaceTitle, l10n.choosePlaceSubtitle),
+      PickedPlace(existing: null) => (placeTitle!, l10n.newPlaceLabel),
+      _ when existing!.postCount == 0 => (placeTitle!, l10n.firstPhotoAtPlace),
+      _ => (placeTitle!, l10n.joinsOtherPhotos(existing.postCount)),
     };
 
     return Semantics(
       button: true,
       enabled: onTap != null,
-      label: place == null ? '$title. $line' : 'Tempat: $title. $line. Ketuk untuk mengganti',
+      label: place == null ? '$title. $line' : l10n.chosenPlaceSemantics(title, line),
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
@@ -260,6 +268,7 @@ class UploadBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final photo = upload.selectedImage;
@@ -282,7 +291,7 @@ class UploadBar extends ConsumerWidget {
               container: true,
               liveRegion: true,
               excludeSemantics: true,
-              label: storing ? 'Menyimpan foto' : 'Mengunggah foto',
+              label: storing ? l10n.savingPhoto : l10n.uploadingPhoto,
               child: LinearProgressIndicator(
                 value: storing ? null : sent,
                 color: accent ?? scheme.onSurface,
@@ -297,7 +306,7 @@ class UploadBar extends ConsumerWidget {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                upload.error ?? '',
+                localizeError(upload.error ?? '', l10n),
                 style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
               ),
             ),
@@ -307,10 +316,10 @@ class UploadBar extends ConsumerWidget {
           onPressed: busy ? null : onUpload,
           child: Text(
             busy
-                ? (storing ? 'Menyimpan foto…' : 'Mengunggah ${(sent * 100).floor()}%')
+                ? (storing ? l10n.savingPhotoEllipsis : l10n.uploadingPercent((sent * 100).floor()))
                 : failed
-                ? 'Coba lagi'
-                : 'Unggah',
+                ? l10n.retry
+                : l10n.uploadAction,
           ),
         ),
       ],

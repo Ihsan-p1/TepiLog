@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tepilog/features/demo/presentation/demo_mode_provider.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 Future<void> showSettingsSheet(BuildContext context) => showModalBottomSheet<void>(
       context: context,
@@ -18,6 +19,7 @@ class _SettingsSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final user = ref.watch(authProvider).user;
     final demo = ref.watch(demoModeProvider);
@@ -30,20 +32,20 @@ class _SettingsSheet extends ConsumerWidget {
           children: [
             Semantics(
               header: true,
-              child: Text('Pengaturan', style: theme.textTheme.headlineSmall),
+              child: Text(l10n.settingsTooltip, style: theme.textTheme.headlineSmall),
             ),
             _Group(children: [
-              _Row(label: 'Nama pengguna', value: user?.username ?? ''),
+              _Row(label: l10n.usernameLabel, value: user?.username ?? ''),
               Divider(height: 1, color: theme.colorScheme.outlineVariant),
-              _Row(label: 'Email', value: user?.email ?? ''),
+              _Row(label: l10n.emailLabel, value: user?.email ?? ''),
             ]),
             _Group(children: [
               if (demo) ...[
-                const _Row(label: 'Foto demo', value: '© Tomorrow'),
+                _Row(label: l10n.demoPhotosLabel, value: '© Tomorrow'),
                 Divider(height: 1, color: theme.colorScheme.outlineVariant),
               ],
               _Row(
-                label: 'Lisensi perangkat lunak',
+                label: l10n.softwareLicences,
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: 'TepiLog',
@@ -53,7 +55,7 @@ class _SettingsSheet extends ConsumerWidget {
             ]),
             _Group(children: [
               _Row(
-                label: demo ? 'Keluar dari mode demo' : 'Keluar dari akun',
+                label: demo ? l10n.leaveDemoMode : l10n.signOut,
                 destructive: true,
                 onTap: () => _leave(context, ref, demo: demo),
               ),
@@ -73,25 +75,27 @@ class _SettingsSheet extends ConsumerWidget {
     await auth.logout();
   }
 
-  Future<bool?> _confirmLeavingDemo(BuildContext context) => showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Keluar dari mode demo?'),
-          content: const Text(
-              'Foto, komentar, dan tempat yang kamu simpan selama demo akan dihapus.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Batal'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Keluar'),
-            ),
-          ],
-        ),
-      );
+  Future<bool?> _confirmLeavingDemo(BuildContext context) {
+    final l10n = context.l10n;
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.leaveDemoTitle),
+        content: Text(l10n.leaveDemoBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.leaveAction),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Group extends StatelessWidget {

@@ -1,0 +1,387 @@
+{
+  "@@locale": "en",
+  "navMap": "Map",
+  "navTrending": "Trending",
+  "navUpload": "Upload",
+  "navProfile": "Me",
+  "demoBanner": "Demo mode · local data · photos © Tomorrow",
+
+  "back": "Back",
+  "close": "Close",
+  "retry": "Try again",
+  "cancel": "Cancel",
+  "loading": "Loading",
+  "processing": "Processing",
+  "unnamedPlace": "Unnamed place",
+  "openAction": "Open",
+  "chooseAction": "Choose",
+  "userFallback": "user",
+  "photoLabel": "Photo",
+  "checkConnectionRetry": "Check your connection, then try again.",
+  "serverTroubleRetry": "The server is having trouble. Try again in a moment.",
+  "serverUnreachable": "Can't reach the server",
+  "serverUnreachableFull": "Can't reach the server. Check your connection, then try again.",
+  "appErrorRetry": "Something went wrong in the app. Try again.",
+  "reloading": "Reloading…",
+  "reloadFailed": "Couldn't reload.",
+
+  "connectingToServer": "Connecting to server",
+  "tryWithoutAccountFirst": "Try without an account first",
+  "tryWithoutAccount": "Try without an account",
+  "wakeUsuallyOneMin": "{seconds, plural, =1{Usually about 1 minute. 1 second elapsed.} other{Usually about 1 minute. {seconds} seconds elapsed.}}",
+  "@wakeUsuallyOneMin": {
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "wakeLongerThanUsual": "{seconds, plural, =1{Taking longer than usual. 1 second elapsed.} other{Taking longer than usual. {seconds} seconds elapsed.}}",
+  "@wakeLongerThanUsual": {
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+
+  "welcomeTagline": "Every place tells its own story across time.",
+  "signIn": "Sign in",
+  "signInSubtitle": "Continue your photo archive",
+  "signUp": "Sign up",
+  "createAccount": "Create account",
+  "createAccountSubtitle": "To upload photos and save places",
+  "noAccountPrompt": "Don't have an account?",
+  "haveAccountPrompt": "Already have an account?",
+  "emailLabel": "Email",
+  "usernameLabel": "Username",
+  "passwordLabel": "Password",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "emailRequired": "Email is required.",
+  "emailInvalid": "Invalid email address.",
+  "passwordRequired": "Password is required.",
+  "passwordRule": "At least 8 characters, with letters and numbers.",
+  "usernameRule": "At least 3 characters.",
+  "sessionExpired": "Session expired. Sign in again to continue.",
+
+  "mapTitle": "Map",
+  "mapLoadFailed": "Couldn't load map",
+  "loadingPlaces": "Loading places…",
+  "noPhotosInArea": "No photos in this area yet",
+  "placesInArea": "{count, plural, =1{1 place in this area} other{{count} places in this area}}",
+  "@placesInArea": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "photoCount": "{count, plural, =1{1 photo} other{{count} photos}}",
+  "@photoCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "savePlace": "Save place",
+  "unsavePlace": "Remove saved place",
+  "saveChangeFailed": "Couldn't save changes. Try again.",
+  "placeLoadFailed": "Couldn't load this place.",
+  "noPhotosAtPlace": "No photos at this place yet.",
+  "openPlaceSemantics": "{action} {name}, {line}",
+  "@openPlaceSemantics": {
+    "placeholders": {
+      "action": { "type": "String" },
+      "name": { "type": "String" },
+      "line": { "type": "String" }
+    }
+  },
+  "rankPlaceSemantics": "Rank {rank}, {name}, {line}",
+  "@rankPlaceSemantics": {
+    "placeholders": {
+      "rank": { "type": "int" },
+      "name": { "type": "String" },
+      "line": { "type": "String" }
+    }
+  },
+  "undatedTitle": "Undated",
+  "chapterUndatedSemantics": "Undated chapter",
+  "chapterYearSemantics": "Chapter {year}",
+  "@chapterYearSemantics": {
+    "placeholders": {
+      "year": { "type": "int" }
+    }
+  },
+  "photoUndatedSemantics": "{name} undated",
+  "@photoUndatedSemantics": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "photoDatedSemantics": "{name} {date}",
+  "@photoDatedSemantics": {
+    "placeholders": {
+      "name": { "type": "String" },
+      "date": { "type": "String" }
+    }
+  },
+  "yearSemantics": "Year {year}",
+  "@yearSemantics": {
+    "placeholders": {
+      "year": { "type": "int" }
+    }
+  },
+
+  "dateUnknown": "Date unknown",
+  "takenAtLine": "Taken {day} at {clock}",
+  "@takenAtLine": {
+    "placeholders": {
+      "day": { "type": "String" },
+      "clock": { "type": "String" }
+    }
+  },
+  "uploadedOnLine": "uploaded {day}",
+  "@uploadedOnLine": {
+    "placeholders": {
+      "day": { "type": "String" }
+    }
+  },
+  "photoPositionSemantics": "Photo {position} of {count}, {captured}",
+  "@photoPositionSemantics": {
+    "placeholders": {
+      "position": { "type": "int" },
+      "count": { "type": "int" },
+      "captured": { "type": "String" }
+    }
+  },
+  "photoLoadFailed": "Couldn't load this photo.",
+  "commentSendFailed": "Couldn't send comment. Try again.",
+  "commentCount": "{count, plural, =1{1 comment} other{{count} comments}}",
+  "@commentCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "commentsLoadFailed": "Couldn't load comments.",
+  "noCommentsYet": "No comments yet. Write the first one below.",
+  "writeCommentHint": "Write a comment…",
+  "sendComment": "Send comment",
+
+  "cameraPermissionError": "Couldn't open camera. Check camera permission in phone settings.",
+  "galleryPermissionError": "Couldn't open gallery. Check photo permission in phone settings.",
+  "photoAddedToPlace": "Photo added to {place}",
+  "@photoAddedToPlace": {
+    "placeholders": {
+      "place": { "type": "String" }
+    }
+  },
+  "viewAction": "View",
+  "newPhotoTitle": "New photo",
+  "captureDateFromPhotoHint": "Capture date is read from the photo",
+  "captionOptionalLabel": "Caption (optional)",
+  "demoUploadNote": "Without an account, this photo stays only on this phone.",
+  "publicUploadNote": "All TepiLog users can see this photo.",
+  "leaveStoringTitle": "Close this page?",
+  "leaveStoringBody": "The photo was already sent and may still be saved.",
+  "waitAction": "Wait",
+  "leaveUploadingTitle": "Cancel upload?",
+  "leaveLostDetailsBody": "The place and caption will be lost too.",
+  "keepUploading": "Keep uploading",
+  "cancelUploadAction": "Cancel upload",
+  "leaveDiscardTitle": "Discard this photo?",
+  "leaveRepickBody": "You'll need to choose the photo again.",
+  "keepEditing": "Keep editing",
+  "discardAction": "Discard",
+  "galleryTitle": "Gallery",
+  "gallerySubtitle": "Choose an existing photo",
+  "cameraTitle": "Camera",
+  "cameraSubtitle": "Take a photo now",
+  "changePhoto": "Change photo",
+  "photoToUploadSemantics": "Photo to upload",
+  "readingPhotoDate": "Reading photo date…",
+  "undatedPhotoNote": "This photo has no capture date, so it will go into the “Undated” chapter.",
+  "choosePlaceTitle": "Choose place",
+  "choosePlaceSubtitle": "Where was this photo taken?",
+  "newPlaceLabel": "New place",
+  "firstPhotoAtPlace": "First photo at this place",
+  "joinsOtherPhotos": "{count, plural, =1{Joins 1 other photo} other{Joins {count} other photos}}",
+  "@joinsOtherPhotos": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "chosenPlaceSemantics": "Place: {title}. {line}. Tap to change",
+  "@chosenPlaceSemantics": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "line": { "type": "String" }
+    }
+  },
+  "savingPhoto": "Saving photo",
+  "savingPhotoEllipsis": "Saving photo…",
+  "uploadingPhoto": "Uploading photo",
+  "uploadingPercent": "Uploading {percent}%",
+  "@uploadingPercent": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "uploadAction": "Upload",
+  "uploadUnreadablePhoto": "Couldn't read this photo. Try choosing another one.",
+  "uploadTooLargePhoto": "This photo is too large. Try choosing another one.",
+  "uploadServerProblem": "The server is having trouble. Your photo and details are still here.",
+  "uploadInterrupted": "Upload interrupted. Your photo and details are still here.",
+
+  "searchPlaceHint": "Search places",
+  "searchingSemantics": "Searching",
+  "searchMinChars": "Type at least 2 letters of the place name.",
+  "searchingEllipsis": "Searching…",
+  "searchFailed": "Search failed. {reason}",
+  "@searchFailed": {
+    "placeholders": {
+      "reason": { "type": "String" }
+    }
+  },
+  "noPlaceNamed": "No place named “{query}”.",
+  "@noPlaceNamed": {
+    "placeholders": {
+      "query": { "type": "String" }
+    }
+  },
+  "dontKnowName": "Don't know the name?",
+  "notInList": "Not on the list?",
+  "markSpotOnMap": "Mark the spot on the map",
+  "checkingSpotTitle": "Checking this spot",
+  "checkingSpotBody": "Looking for nearby places.",
+  "cannotCheckSpotTitle": "Couldn't check this spot",
+  "newPlacePrompt": "No place here yet. Name it so others can find it.",
+  "photoJoinsThisPlace": "Your photo joins this place.",
+  "spotNearExistingPlace": "This spot is {meters}\u00A0m from {place}, so your photo joins it.",
+  "@spotNearExistingPlace": {
+    "placeholders": {
+      "meters": { "type": "int" },
+      "place": { "type": "String" }
+    }
+  },
+  "thisPlacePronoun": "this place",
+  "placeNameLabel": "Place name",
+  "useThisPlace": "Use this place",
+  "moveSpotHint": "Drag or tap the map to move the pin",
+  "noPhotosYet": "No photos yet",
+  "photoPinSemantics": "Photo pin, at the centre of the map",
+  "nudgeNorth": "north",
+  "nudgeSouth": "south",
+  "nudgeEast": "east",
+  "nudgeWest": "west",
+  "nudgePinAction": "Move {meters} metres {direction}",
+  "@nudgePinAction": {
+    "placeholders": {
+      "meters": { "type": "int" },
+      "direction": { "type": "String" }
+    }
+  },
+
+  "joinedLine": "Joined {since}",
+  "@joinedLine": {
+    "placeholders": {
+      "since": { "type": "String" }
+    }
+  },
+  "photosAcrossPlaces": "{photos, plural, =1{1 photo} other{{photos} photos}} across {places, plural, =1{1 place} other{{places} places}}",
+  "@photosAcrossPlaces": {
+    "placeholders": {
+      "photos": { "type": "int" },
+      "places": { "type": "int" }
+    }
+  },
+  "countAndJoined": "{count} · joined {since}",
+  "@countAndJoined": {
+    "placeholders": {
+      "count": { "type": "String" },
+      "since": { "type": "String" }
+    }
+  },
+  "settingsTooltip": "Settings",
+  "myPhotosLoadFailed": "Couldn't load your photos.",
+  "emptyProfileBody": "Photos you upload will appear here, grouped by place.",
+  "uploadFirstPhoto": "Upload your first photo",
+  "savedTitle": "Saved",
+  "noSavedPlaces": "No saved places yet",
+  "placeCount": "{count, plural, =1{1 place} other{{count} places}}",
+  "@placeCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "listLoadFailed": "Couldn't load this list.",
+  "emptySavedBody": "Open a place, then tap the save button in the top right.",
+  "showFewerPhotosSemantics": "Show fewer photos of {place}",
+  "@showFewerPhotosSemantics": {
+    "placeholders": {
+      "place": { "type": "String" }
+    }
+  },
+  "showFewer": "Show fewer",
+  "photoOfPlacePrefix": "Photo {index} of {total}, {place},",
+  "@photoOfPlacePrefix": {
+    "placeholders": {
+      "index": { "type": "int" },
+      "total": { "type": "int" },
+      "place": { "type": "String" }
+    }
+  },
+  "seeMorePhotosSemantics": "{count, plural, =1{See 1 more photo at {place}} other{See {count} more photos at {place}}}",
+  "@seeMorePhotosSemantics": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "place": { "type": "String" }
+    }
+  },
+  "savedPlacesLink": "{count, plural, =1{1 saved place} other{{count} saved places}}",
+  "@savedPlacesLink": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "demoPhotosLabel": "Demo photos",
+  "softwareLicences": "Software licences",
+  "leaveDemoMode": "Leave demo mode",
+  "signOut": "Sign out",
+  "leaveDemoTitle": "Leave demo mode?",
+  "leaveDemoBody": "Photos, comments, and places you saved during the demo will be deleted.",
+  "leaveAction": "Leave",
+
+  "newPhotoCount": "{count, plural, =1{1 new photo} other{{count} new photos}}",
+  "@newPhotoCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "lessThanOneKm": "{photos} · under 1\u00A0km",
+  "@lessThanOneKm": {
+    "placeholders": {
+      "photos": { "type": "String" }
+    }
+  },
+  "distanceKm": "{photos} · {km}\u00A0km",
+  "@distanceKm": {
+    "placeholders": {
+      "photos": { "type": "String" },
+      "km": { "type": "int" }
+    }
+  },
+  "trendingTitle": "Trending",
+  "trendingRecentSubtitle": "New photos in the last 7 days, within 50\u00A0km of the map centre",
+  "trendingEmptySubtitle": "No photos within 50\u00A0km of the map centre",
+  "trendingQuietSubtitle": "No new photos in the last 7 days, within 50\u00A0km of the map centre",
+  "mostPhotosNearby": "Most photos nearby",
+  "panMapToExplore": "Pan the map to explore another area.",
+  "openMap": "Open Map",
+
+  "notAvailableInDemo": "Not available in demo mode.",
+  "incorrectCredentials": "Incorrect email or password.",
+  "emailAlreadyRegistered": "This email is already in use.",
+  "usernameAlreadyTaken": "This username is already taken.",
+  "dataAlreadyUsed": "This information is already in use.",
+  "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
+  "tooManyRequests": "Too many requests. Try again later.",
+  "photoMaxSize": "Photos can be at most 10 MB.",
+  "passwordTooLong": "Password can be at most 72 characters.",
+  "usernameLengthRule": "Username must be 3 to 50 characters.",
+  "notFoundError": "Not found.",
+  "serverRequestFailed": "Request couldn't be completed. Try again."
+}

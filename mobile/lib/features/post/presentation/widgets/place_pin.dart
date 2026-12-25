@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_thumb.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/providers/photo_scheme_provider.dart';
 
 /// How far one arrow key or screen reader action moves the point.
@@ -21,17 +22,19 @@ class PlacePin extends ConsumerStatefulWidget {
 
 class _PlacePinState extends ConsumerState<PlacePin> {
   static const _dot = 9.0;
-  static const _ways = {
-    TraversalDirection.up: 'utara',
-    TraversalDirection.down: 'selatan',
-    TraversalDirection.right: 'timur',
-    TraversalDirection.left: 'barat',
+
+  Map<TraversalDirection, String> _ways(AppLocalizations l10n) => {
+    TraversalDirection.up: l10n.nudgeNorth,
+    TraversalDirection.down: l10n.nudgeSouth,
+    TraversalDirection.right: l10n.nudgeEast,
+    TraversalDirection.left: l10n.nudgeWest,
   };
 
   bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final accent =
@@ -39,10 +42,10 @@ class _PlacePinState extends ConsumerState<PlacePin> {
         scheme.onSurface;
     return Semantics(
       container: true,
-      label: 'Titik foto, di tengah peta',
+      label: l10n.photoPinSemantics,
       customSemanticsActions: {
-        for (final MapEntry(key: to, value: name) in _ways.entries)
-          CustomSemanticsAction(label: 'Geser $kPinStepMeters meter ke $name'): () =>
+        for (final MapEntry(key: to, value: name) in _ways(l10n).entries)
+          CustomSemanticsAction(label: l10n.nudgePinAction(kPinStepMeters, name)): () =>
               widget.onStep(to),
       },
       child: FocusableActionDetector(

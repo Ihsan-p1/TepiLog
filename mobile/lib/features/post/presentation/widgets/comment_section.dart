@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 /// Comments as a conversation: oldest first, the name in bold before the
 /// text. [comments] is the raw API list, newest first.
@@ -9,9 +10,10 @@ class CommentList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final text = Theme.of(context).textTheme;
     if (comments.isEmpty) {
-      return Text('Belum ada komentar. Tulis yang pertama di bawah.', style: text.bodySmall);
+      return Text(l10n.noCommentsYet, style: text.bodySmall);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -22,7 +24,7 @@ class CommentList extends StatelessWidget {
             child: Text.rich(
               TextSpan(children: [
                 TextSpan(
-                  text: '${c['user']?['username'] ?? 'pengguna'}  ',
+                  text: '${c['user']?['username'] ?? l10n.userFallback}  ',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 TextSpan(text: '${c['body'] ?? ''}'),
@@ -51,6 +53,7 @@ class CommentInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 0, 0, 0),
@@ -68,13 +71,13 @@ class CommentInput extends StatelessWidget {
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => onSend(),
-              decoration: const InputDecoration(
-                hintText: 'Tulis komentar…',
+              decoration: InputDecoration(
+                hintText: l10n.writeCommentHint,
                 filled: false,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               ),
             ),
           ),
@@ -83,7 +86,7 @@ class CommentInput extends StatelessWidget {
             builder: (context, value, _) {
               final ready = value.text.trim().isNotEmpty && !sending;
               return IconButton.filled(
-                tooltip: 'Kirim komentar',
+                tooltip: l10n.sendComment,
                 onPressed: ready ? onSend : null,
                 style: IconButton.styleFrom(
                   backgroundColor: scheme.primary,

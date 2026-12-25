@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tepilog/app/theme.dart';
 import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tepilog/features/auth/presentation/widgets/auth_form.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -25,15 +26,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AuthForm(
-      title: 'Masuk',
-      line: 'Lanjutkan arsip fotomu',
-      submitLabel: 'Masuk',
+      title: l10n.signIn,
+      line: l10n.signInSubtitle,
+      submitLabel: l10n.signIn,
       onSubmit: () => ref
           .read(authProvider.notifier)
           .login(email: _email.text.trim(), password: _password.text),
-      question: 'Belum punya akun?',
-      otherLabel: 'Daftar',
+      question: l10n.noAccountPrompt,
+      otherLabel: l10n.signUp,
       onOther: () => context.pushReplacementNamed('register'),
       fields: (submit, refused) => [
         TextFormField(
@@ -42,13 +44,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           autocorrect: false,
           autofillHints: const [AutofillHints.username, AutofillHints.email],
           textInputAction: TextInputAction.next,
-          validator: validateEmail,
-          decoration: AppTheme.labelled('Email'),
+          validator: (v) => validateEmail(v, l10n),
+          decoration: AppTheme.labelled(l10n.emailLabel),
         ),
         PasswordField(
           controller: _password,
           autofillHint: AutofillHints.password,
-          validator: (v) => (v ?? '').isEmpty ? 'Kata sandi wajib diisi.' : null,
+          validator: (v) => (v ?? '').isEmpty ? l10n.passwordRequired : null,
           onSubmit: submit,
           refused: refused,
         ),

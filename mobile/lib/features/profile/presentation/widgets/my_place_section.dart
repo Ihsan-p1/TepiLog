@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tepilog/features/map/presentation/widgets/year_chapters.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
 import 'package:tepilog/features/profile/presentation/providers/my_page_provider.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/providers/photo_scheme_provider.dart';
 import 'package:tepilog/shared/widgets/tepi_image.dart';
 
@@ -45,8 +46,11 @@ class MyPlaceSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final placeName = place.nameFor(l10n);
+    final placeLineText = place.lineFor(l10n);
     final accent =
         ref
             .watch(photoSchemeProvider((place.photos.first.mediaUrl, theme.brightness)))
@@ -60,7 +64,7 @@ class MyPlaceSection extends ConsumerWidget {
         Semantics(
           button: true,
           header: true,
-          label: 'Buka ${place.name}, ${place.line}',
+          label: l10n.openPlaceSemantics(l10n.openAction, placeName, placeLineText),
           excludeSemantics: true,
           onTap: onOpenPlace,
           child: InkWell(
@@ -78,7 +82,7 @@ class MyPlaceSection extends ConsumerWidget {
                         spacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(place.name, style: theme.textTheme.titleLarge),
+                          Text(placeName, style: theme.textTheme.titleLarge),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -88,7 +92,7 @@ class MyPlaceSection extends ConsumerWidget {
                                 decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
                               ),
                               const SizedBox(width: 8),
-                              Flexible(child: Text(place.line, style: theme.textTheme.bodySmall)),
+                              Flexible(child: Text(placeLineText, style: theme.textTheme.bodySmall)),
                             ],
                           ),
                         ],
@@ -110,14 +114,14 @@ class MyPlaceSection extends ConsumerWidget {
           ),
         ),
         if (_open)
-          _grid()
+          _grid(l10n, placeName)
         else
-          ClipRRect(borderRadius: BorderRadius.circular(16), child: _block(context)),
+          ClipRRect(borderRadius: BorderRadius.circular(16), child: _block(context, l10n, placeName)),
         if (_open)
           Semantics(
             button: true,
             expanded: true,
-            label: 'Tampilkan lebih sedikit foto ${place.name}',
+            label: l10n.showFewerPhotosSemantics(placeName),
             excludeSemantics: true,
             onTap: () => _collapse(context),
             child: TextButton(
@@ -126,17 +130,24 @@ class MyPlaceSection extends ConsumerWidget {
                 padding: EdgeInsets.zero,
                 minimumSize: const Size(64, 48),
               ),
-              child: const Text('Tampilkan lebih sedikit'),
+              child: Text(l10n.showFewer),
             ),
           ),
       ],
     );
   }
 
-  Widget _tile(int i, {double radius = 0, double aspectRatio = 1, int? thumb = kThumb}) => PhotoTile(
+  Widget _tile(
+    AppLocalizations l10n,
+    String placeName,
+    int i, {
+    double radius = 0,
+    double aspectRatio = 1,
+    int? thumb = kThumb,
+  }) => PhotoTile(
     post: place.photos[i],
     thumb: thumb,
-    name: 'Foto ${i + 1} dari ${place.photos.length}, ${place.name},',
+    name: l10n.photoOfPlacePrefix(i + 1, place.photos.length, placeName),
     radius: radius,
     aspectRatio: aspectRatio,
     onTap: () => onOpenPhoto(place.photos[i]),
@@ -145,25 +156,25 @@ class MyPlaceSection extends ConsumerWidget {
   /// All photos, like a place with one year.
   /// ponytail: builds every tile at once; switch to a sliver grid if someone
   /// has hundreds of photos of one place.
-  Widget _grid() => GridView.count(
+  Widget _grid(AppLocalizations l10n, String placeName) => GridView.count(
     crossAxisCount: 3,
     mainAxisSpacing: _gap,
     crossAxisSpacing: _gap,
     shrinkWrap: true,
     padding: EdgeInsets.zero,
     physics: const NeverScrollableScrollPhysics(),
-    children: [for (var i = 0; i < place.photos.length; i++) _tile(i, radius: 8)],
+    children: [for (var i = 0; i < place.photos.length; i++) _tile(l10n, placeName, i, radius: 8)],
   );
 
-  Widget _block(BuildContext context) {
+  Widget _block(BuildContext context, AppLocalizations l10n, String placeName) {
     final photos = place.photos;
-    if (photos.length == 1) return _tile(0, aspectRatio: 3 / 2, thumb: null);
+    if (photos.length == 1) return _tile(l10n, placeName, 0, aspectRatio: 3 / 2, thumb: null);
     if (photos.length == 2) {
       return Row(
         children: [
-          Expanded(child: _tile(0)),
+          Expanded(child: _tile(l10n, placeName, 0)),
           const SizedBox(width: _gap),
-          Expanded(child: _tile(1)),
+          Expanded(child: _tile(l10n, placeName, 1)),
         ],
       );
     }
@@ -173,15 +184,19 @@ class MyPlaceSection extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(flex: 2, child: _tile(0, thumb: kLargeThumb)),
+          Expanded(flex: 2, child: _tile(l10n, placeName, 0, thumb: kLargeThumb)),
           const SizedBox(width: _gap),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: _tile(1)),
+                Expanded(child: _tile(l10n, placeName, 1)),
                 const SizedBox(height: _gap),
-                Expanded(child: hidden == 0 ? _tile(2) : _more(context, hidden)),
+                Expanded(
+                  child: hidden == 0
+                      ? _tile(l10n, placeName, 2)
+                      : _more(context, l10n, placeName, hidden),
+                ),
               ],
             ),
           ),
@@ -190,18 +205,18 @@ class MyPlaceSection extends ConsumerWidget {
     );
   }
 
-  Widget _more(BuildContext context, int hidden) {
+  Widget _more(BuildContext context, AppLocalizations l10n, String placeName, int hidden) {
     return Semantics(
       button: true,
       expanded: false,
-      label: 'Lihat $hidden foto lainnya di ${place.name}',
+      label: l10n.seeMorePhotosSemantics(hidden, placeName),
       excludeSemantics: true,
       onTap: onToggle,
       child: Stack(
         fit: StackFit.expand,
         children: [
           // Only a picture here: a keyboard must not stop at the covered photo.
-          ExcludeFocus(child: _tile(2)),
+          ExcludeFocus(child: _tile(l10n, placeName, 2)),
           Material(
             color: Colors.black.withValues(alpha: 0.5),
             child: InkWell(

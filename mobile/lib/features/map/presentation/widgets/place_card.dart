@@ -1,29 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:tepilog/features/map/data/location_repository.dart';
 import 'package:tepilog/features/map/presentation/providers/map_provider.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/widgets/tepi_image.dart';
 
 /// "20 foto · 2019–2025": photo count and the years the photos span.
-String placeLine(Location location) => fotoSpan(
+String placeLine(Location location, [AppLocalizations? l10n]) => fotoSpan(
       location.postCount,
       location.firstTakenAt?.toLocal().year,
       location.lastTakenAt?.toLocal().year,
+      l10n,
     );
 
-String fotoSpan(int count, int? firstYear, int? lastYear) {
-  final photos = '$count foto';
+String fotoSpan(int count, int? firstYear, int? lastYear, [AppLocalizations? l10n]) {
+  final photos = (l10n ?? defaultL10n).photoCount(count);
   if (firstYear == null || lastYear == null) return photos;
   return firstYear == lastYear ? '$photos · $lastYear' : '$photos · $firstYear–$lastYear';
 }
 
 /// The line under the map title. Reloads on every camera move keep the old
 /// count on screen instead of flashing the loading text.
-String mapCountLine(MapState state) {
-  if (state.error != null) return state.error!;
+String mapCountLine(MapState state, [AppLocalizations? l10n]) {
+  final t = l10n ?? defaultL10n;
+  if (state.error != null) return localizeError(state.error!, t);
   if (state.locations.isEmpty) {
-    return state.isLoading ? 'Memuat tempat…' : 'Belum ada foto di area ini';
+    return state.isLoading ? t.loadingPlaces : t.noPhotosInArea;
   }
-  return '${state.locations.length} tempat di area ini';
+  return t.placesInArea(state.locations.length);
 }
 
 /// The selected place as its newest photo, floating above the tab bar.
@@ -51,14 +54,15 @@ class PlaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final text = Theme.of(context).textTheme;
-    final name = location.name ?? 'Tempat tanpa nama';
-    final line = this.line ?? placeLine(location);
+    final name = location.name ?? l10n.unnamedPlace;
+    final line = this.line ?? placeLine(location, l10n);
     final radius = BorderRadius.circular(24);
 
     return Semantics(
       button: true,
-      label: label ?? 'Buka $name, $line',
+      label: label ?? l10n.openPlaceSemantics(l10n.openAction, name, line),
       excludeSemantics: true,
       onTap: onOpen,
       child: Container(

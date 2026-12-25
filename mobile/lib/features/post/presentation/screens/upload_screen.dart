@@ -11,6 +11,7 @@ import 'package:tepilog/features/map/presentation/providers/map_provider.dart';
 import 'package:tepilog/features/post/presentation/providers/upload_provider.dart';
 import 'package:tepilog/features/post/presentation/screens/place_picker_screen.dart';
 import 'package:tepilog/features/post/presentation/widgets/upload_fields.dart';
+import 'package:tepilog/l10n/l10n.dart';
 
 /// A new photo on one page: the photo with its date, its place, and a caption
 /// if there is one.
@@ -44,12 +45,13 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       }
     } on PlatformException {
       if (!mounted) return;
+      final l10n = context.l10n;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             source == ImageSource.camera
-                ? 'Kamera tidak bisa dibuka. Periksa izin kamera di pengaturan HP.'
-                : 'Galeri tidak bisa dibuka. Periksa izin foto di pengaturan HP.',
+                ? l10n.cameraPermissionError
+                : l10n.galleryPermissionError,
           ),
         ),
       );
@@ -83,6 +85,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
 
   Future<void> _upload(PickedPlace place) async {
     FocusScope.of(context).unfocus();
+    final l10n = context.l10n;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.maybeOf(context);
@@ -104,16 +107,19 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
     navigator
       ..popUntil((route) => route == page)
       ..pop();
+    final displayName = post.location?.name ??
+        place.existing?.name ??
+        (place.existing != null ? l10n.unnamedPlace : place.name);
     messenger.showSnackBar(
       SnackBar(
-        content: Text('Foto masuk ke ${post.location?.name ?? place.name}'),
+        content: Text(l10n.photoAddedToPlace(displayName)),
         duration: const Duration(seconds: 6),
         // A message with an action stays until it is closed, unless told so.
         persist: accessible,
         action: router == null
             ? null
             : SnackBarAction(
-                label: 'Lihat',
+                label: l10n.viewAction,
                 onPressed: () =>
                     router.pushNamed('location-detail', pathParameters: {'id': post.locationId}),
               ),
@@ -135,6 +141,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final upload = ref.watch(uploadProvider);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -164,7 +171,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: IconButton(
-                            tooltip: 'Tutup',
+                            tooltip: l10n.close,
                             style: IconButton.styleFrom(
                               backgroundColor: scheme.surfaceContainer,
                               foregroundColor: scheme.onSurface,
@@ -177,12 +184,12 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                         const SizedBox(height: 12),
                         Semantics(
                           header: true,
-                          child: Text('Foto baru', style: theme.textTheme.displaySmall),
+                          child: Text(l10n.newPhotoTitle, style: theme.textTheme.displaySmall),
                         ),
                         if (photo == null) ...[
                           const SizedBox(height: 6),
                           Text(
-                            'Tanggal ambilnya dibaca dari foto',
+                            l10n.captureDateFromPhotoHint,
                             style: theme.textTheme.bodySmall,
                           ),
                           const SizedBox(height: 22),
@@ -207,14 +214,14 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                             scrollPadding: const EdgeInsets.all(48),
                             textCapitalization: TextCapitalization.sentences,
                             decoration: AppTheme.labelled(
-                              'Keterangan (opsional)',
+                              l10n.captionOptionalLabel,
                             ).copyWith(alignLabelWithHint: true),
                           ),
                           const SizedBox(height: 10),
                           Text(
                             ref.watch(demoModeProvider)
-                                ? 'Tanpa akun, foto ini hanya tersimpan di HP ini.'
-                                : 'Semua pengguna TepiLog bisa melihat foto ini.',
+                                ? l10n.demoUploadNote
+                                : l10n.publicUploadNote,
                             style: theme.textTheme.bodySmall,
                           ),
                         ],
@@ -247,27 +254,26 @@ class _LeaveQuestion extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final upload = ref.watch(uploadProvider);
     final (title, line, stay, leave) = switch (upload) {
       UploadState(storing: true) => (
-        'Tutup halaman ini?',
-        'Fotonya sudah terkirim dan mungkin tetap tersimpan.',
-        'Tunggu',
-        'Tutup',
+        l10n.leaveStoringTitle,
+        l10n.leaveStoringBody,
+        l10n.waitAction,
+        l10n.close,
       ),
       UploadState(status: UploadStatus.uploading) => (
-        'Batalkan unggahan?',
-        'Tempat dan keterangannya ikut hilang.',
-        'Lanjut mengunggah',
-        'Batalkan',
+        l10n.leaveUploadingTitle,
+        l10n.leaveLostDetailsBody,
+        l10n.keepUploading,
+        l10n.cancelUploadAction,
       ),
       _ => (
-        'Buang foto ini?',
-        nothingFilledIn
-            ? 'Kamu perlu memilih fotonya lagi.'
-            : 'Tempat dan keterangannya ikut hilang.',
-        'Lanjut mengisi',
-        'Buang',
+        l10n.leaveDiscardTitle,
+        nothingFilledIn ? l10n.leaveRepickBody : l10n.leaveLostDetailsBody,
+        l10n.keepEditing,
+        l10n.discardAction,
       ),
     };
     return AlertDialog(

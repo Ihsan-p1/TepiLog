@@ -3,20 +3,26 @@ import 'package:tepilog/features/auth/presentation/providers/auth_provider.dart'
 import 'package:tepilog/features/map/data/location_repository.dart';
 import 'package:tepilog/features/map/presentation/widgets/place_card.dart';
 import 'package:tepilog/features/post/data/post_repository.dart';
+import 'package:tepilog/l10n/l10n.dart';
 import 'package:tepilog/shared/providers/dio_provider.dart';
 
 /// The user's own photos of one place, newest capture first.
 class MyPlace {
-  MyPlace(this.id, this.name, this.photos);
+  MyPlace(this.id, this.name, this.photos, {this.isUnnamed = false});
 
   final String id;
   final String name;
   final List<PostModel> photos;
+  final bool isUnnamed;
 
-  /// "8 foto · 2019–2025"
-  String get line {
+  String nameFor(AppLocalizations l10n) => isUnnamed ? l10n.unnamedPlace : name;
+
+  /// "8 foto · 2019–2025" / "8 photos · 2019–2025"
+  String get line => lineFor(defaultL10n);
+
+  String lineFor(AppLocalizations l10n) {
     final years = photos.map((p) => p.takenAt?.year).nonNulls;
-    return fotoSpan(photos.length, years.lastOrNull, years.firstOrNull);
+    return fotoSpan(photos.length, years.lastOrNull, years.firstOrNull, l10n);
   }
 }
 
@@ -25,10 +31,16 @@ class MyPlace {
 List<MyPlace> groupByPlace(List<PostModel> photos) {
   final places = <String, MyPlace>{};
   for (final photo in photos) {
+    final rawName = photo.location?.name;
     places
         .putIfAbsent(
           photo.locationId,
-          () => MyPlace(photo.locationId, photo.location?.name ?? 'Tempat tanpa nama', []),
+          () => MyPlace(
+            photo.locationId,
+            rawName ?? defaultL10n.unnamedPlace,
+            [],
+            isUnnamed: rawName == null,
+          ),
         )
         .photos
         .add(photo);
